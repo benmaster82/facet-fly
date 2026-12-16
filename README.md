@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/pandora-mark.svg" width="72" alt="Pandora Lab"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pandora-mark-dark.svg"><img src="docs/pandora-mark-light.svg" width="72" alt="Pandora Lab"></picture></p>
 
 <h1 align="center">facet</h1>
 <p align="center"><b>A fly's eye, live, in your terminal.</b><br>Pandora Lab · <a href="https://benmaster82.github.io/facet-fly/">website</a></p>

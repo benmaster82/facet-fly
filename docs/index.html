@@ -66,6 +66,35 @@
   pre.code { font: 14px/1.7 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto; margin: 22px 0 0; }
   pre.code .c { color: var(--ice-3); }
   .refs li { font-size: 15.5px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line);
+           border-radius: 14px; overflow: hidden; margin-top: 30px; }
+  .stat { background: var(--bg); padding: 22px 20px; }
+  .stat b { display: block; font-size: clamp(26px, 3.2vw, 36px); line-height: 1.1; letter-spacing: -.02em; font-weight: 650; }
+  .stat span { color: var(--ice-2); font-size: 14.5px; }
+  .circuit { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 30px; }
+  .node { border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px; position: relative; }
+  .node:not(:last-child)::after { content: "→"; position: absolute; right: -9px; top: 50%; transform: translateY(-50%);
+                                  color: var(--ice-3); font-size: 14px; background: var(--bg); line-height: 1; }
+  .node small { display: block; font: 11.5px var(--mono); color: var(--ice-3); margin-bottom: 8px; letter-spacing: .04em; }
+  .node b { display: block; margin-bottom: 6px; }
+  .node span { color: var(--ice-2); font-size: 14px; line-height: 1.5; display: block; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin-top: 10px; }
+  .figure { border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .figure svg { display: block; width: 100%; max-width: 320px; margin: 0 auto; color: var(--ice); }
+  .figure p { color: var(--ice-3); font-size: 13.5px; text-align: center; margin: 12px 0 0; }
+  #signals .split { grid-template-columns: .8fr 1.2fr; }
+  .eq { font: 13px/1.8 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto; margin: 0; }
+  .eq .c { color: var(--ice-3); }
+  table.data { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 15.5px; }
+  table.data th, table.data td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.data th { color: var(--ice-2); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+  table.data td.num { font-family: var(--mono); white-space: nowrap; }
+  table.data td.muted { color: var(--ice-2); }
+  .table-wrap { overflow-x: auto; }
+  dl.glossary { display: grid; grid-template-columns: 180px 1fr; gap: 0; margin: 24px 0 0; }
+  dl.glossary dt, dl.glossary dd { padding: 12px 0; border-bottom: 1px solid var(--line); margin: 0; }
+  dl.glossary dt { font-weight: 600; }
+  dl.glossary dd { color: var(--ice-2); }
   footer { border-top: 1px solid var(--line); padding: 36px 0 56px; display: flex; align-items: center; gap: 12px; color: var(--ice-2); font-size: 14px; flex-wrap: wrap; }
   footer .mark { width: 22px; height: 22px; color: var(--ice); }
   footer .right { margin-left: auto; }
@@ -74,6 +103,12 @@
     header.hero { grid-template-columns: 1fr; padding-top: 24px; }
     .steps { grid-template-columns: 1fr 1fr; }
     .audiences { grid-template-columns: 1fr 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .circuit { grid-template-columns: 1fr 1fr; }
+    .node:not(:last-child)::after { display: none; }
+    .split, #signals .split { grid-template-columns: 1fr; }
+    dl.glossary { grid-template-columns: 1fr; }
+    dl.glossary dt { border-bottom: 0; padding-bottom: 0; }
     .two { grid-template-columns: 1fr; gap: 10px; }
   }
   @media (max-width: 560px) {
@@ -91,7 +126,7 @@
   <nav>
     <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#pandora"/></svg>
     <span class="lab">Pandora Lab</span>
-    <div class="links"><a href="#how">How it works</a><a href="#who">Who it's for</a><a href="#start">Get started</a><a href="https://github.com/benmaster82/facet-fly">GitHub</a></div>
+    <div class="links"><a href="#how">How it works</a><a href="#numbers">Science</a><a href="#who">Who it's for</a><a href="#start">Get started</a><a href="https://github.com/benmaster82/facet-fly">GitHub</a></div>
   </nav>
 
   <header class="hero">
@@ -146,6 +181,155 @@
     <p class="muted" style="margin-top:26px">The screen also shows the science underneath: the eight T4/T5 subtypes
       (ON and OFF), the flow over the whole eye, where the looming detectors look, and the Giant Fiber's rise time.
       With <code>--json</code> every alarm and every signal can be recorded or sent to another program.</p>
+  </div>
+</section>
+
+<section id="numbers">
+  <div class="wrap">
+    <h2>The model in numbers</h2>
+    <h3>A whole optic lobe, simulated fifty times a second.</h3>
+    <div class="stats">
+      <div class="stat"><b>721</b><span>columns of the compound eye, one per ommatidium</span></div>
+      <div class="stat"><b>65</b><span>cell types, from photoreceptors to T4 and T5</span></div>
+      <div class="stat"><b>45,669</b><span>neurons simulated at every step</span></div>
+      <div class="stat"><b>1,513,231</b><span>connections, wired from the connectome</span></div>
+      <div class="stat"><b>3,693</b><span>parameters, shared by cells of the same type</span></div>
+      <div class="stat"><b>20 ms</b><span>per simulation step: 50 steps per second of video</span></div>
+      <div class="stat"><b>37</b><span>LPLC2 looming detectors, each looking at 30° of the eye</span></div>
+      <div class="stat"><b>5.17</b><span>synapses per LPLC2 onto the Giant Fiber, in FlyWire v783</span></div>
+    </div>
+    <p class="muted" style="margin-top:22px">FlyVis's networks take their wiring from the connectome and learn the
+      rest, such as synaptic strengths and time constants, by being trained to compute optic flow. facet uses network
+      0 of the 50 published ones: in it all eight T4/T5 subtypes are direction selective and T4 and T5 agree, and it
+      is also the best of the 50 on validation.</p>
+  </div>
+</section>
+
+<section id="circuit">
+  <div class="wrap">
+    <h2>The circuit</h2>
+    <h3>From light to escape, the path a looming shadow takes.</h3>
+    <div class="circuit">
+      <div class="node"><small>RETINA</small><b>R1–R6</b><span>Photoreceptors, one set per ommatidium, sense the light.</span></div>
+      <div class="node"><small>LAMINA</small><b>L1, L2, L3</b><span>Split the signal: L1 mainly into the ON pathway, L2 and L3 mainly into the OFF pathway.</span></div>
+      <div class="node"><small>MEDULLA</small><b>Mi1, Tm3, Mi4, Mi9 · Tm1, Tm2, Tm4, Tm9</b><span>Delay and compare neighbouring points of the image.</span></div>
+      <div class="node"><small>LOBULA PLATE</small><b>T4 (ON) · T5 (OFF)</b><span>The motion detectors: four subtypes each, one per direction.</span></div>
+      <div class="node"><small>LOBULA</small><b>LPLC2</b><span>Respond only to outward motion in all directions: something expanding.</span></div>
+      <div class="node"><small>ESCAPE</small><b>Giant Fiber</b><span>A descending neuron that triggers the fly's fastest take-off.</span></div>
+    </div>
+    <p class="muted" style="margin-top:22px">FlyVis simulates the circuit up to T4 and T5, including the medulla cells
+      above. LPLC2 and the Giant Fiber are built on top by facet. LC4, the Giant Fiber's other visual input, is not
+      modelled.</p>
+  </div>
+</section>
+
+<section id="lplc2">
+  <div class="wrap split">
+    <div>
+      <h2>How LPLC2 sees danger</h2>
+      <h3>Four arms, one rule: everything must move outward at once.</h3>
+      <p class="muted">Each LPLC2 cell spreads four dendritic arms across the four layers of the lobula plate, where
+        T4 and T5 of one direction live. Each arm extends the way its layer's motion points, so it is excited by edges
+        moving outward from the cell's centre, and inhibited, through LPi interneurons, by edges moving inward.</p>
+      <p class="muted">An object sliding past moves outward on one side only; an object coming straight at the eye
+        grows on every side. facet takes the geometric mean of the four arms, so the cell answers only when all four
+        are driven together, as Klapoetke and colleagues found in real flies.</p>
+    </div>
+    <div class="figure">
+      <svg viewBox="0 0 200 200" role="img" aria-label="An LPLC2 cell with four arms; an expanding edge drives all four">
+        <g fill="none" stroke="currentColor">
+          <circle cx="100" cy="100" r="46" stroke-opacity=".9" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <circle cx="100" cy="100" r="78" stroke-opacity=".25"/>
+          <g stroke-width="3" stroke-linecap="round">
+            <line x1="100" y1="92" x2="100" y2="30"/><line x1="100" y1="108" x2="100" y2="170"/>
+            <line x1="92" y1="100" x2="30" y2="100"/><line x1="108" y1="100" x2="170" y2="100"/>
+          </g>
+          <g stroke-width="1.5" stroke-opacity=".9">
+            <path d="M100 52 l-6 8 M100 52 l6 8"/><path d="M100 148 l-6 -8 M100 148 l6 -8"/>
+            <path d="M52 100 l8 -6 M52 100 l8 6"/><path d="M148 100 l-8 -6 M148 100 l-8 6"/>
+          </g>
+        </g>
+        <circle cx="100" cy="100" r="7" fill="currentColor"/>
+      </svg>
+      <p>One LPLC2 cell, its four arms, and an expanding edge (dashed) pushing outward along all of them.</p>
+    </div>
+  </div>
+</section>
+
+<section id="signals">
+  <div class="wrap split">
+    <div>
+      <h2>The signals</h2>
+      <h3>What facet computes, every 20 milliseconds.</h3>
+      <p class="muted">All of it comes out of the simulation; nothing is fitted to the webcam. The same numbers are
+        written by <code>--json --stream</code>, ten times a second.</p>
+    </div>
+<pre class="eq"><span class="c">passage    T4/T5 mean − its 20th percentile over 10 s</span>
+           alarm above +0.008
+
+<span class="c">LPLC2      geometric mean of the 4 arms</span>
+arm        Σ outward T4/T5 − Σ inward T4/T5
+
+<span class="c">Giant      τ dV/dt = 5.17 · Σ LPLC2 − V,  τ = 20 ms</span>
+<span class="c">Fiber</span>      alarm above 0.8
+
+<span class="c">whole      translation = mean vᵢ</span>
+<span class="c">field</span>      expansion   = mean vᵢ · r̂ᵢ
+           rotation    = mean vᵢ · θ̂ᵢ
+
+<span class="c">ON share   Σ T4 / Σ (T4 + T5)</span></pre>
+  </div>
+</section>
+
+<section id="measured">
+  <div class="wrap">
+    <h2>What we measured</h2>
+    <h3>Tested on webcam clips, with controls.</h3>
+    <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Clip, a dark phone in front of the webcam</th><th>Giant Fiber peak</th><th>Alarm (0.8)</th></tr></thead>
+      <tbody>
+        <tr><td>Brought close fast, stopping 15 cm from the lens</td><td class="num">2.26</td><td>danger</td></tr>
+        <tr><td>Fast pass sideways, close to the lens, blurred</td><td class="num">0.70</td><td class="muted">no</td></tr>
+        <tr><td>Normal pass sideways</td><td class="num">0.13</td><td class="muted">no</td></tr>
+        <tr><td>Nothing moving</td><td class="num">0.04</td><td class="muted">no</td></tr>
+        <tr><td>Taken away fast from 15 cm</td><td class="num">0.03</td><td class="muted">no</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="muted" style="margin-top:18px">The same object, the same speed, the same pixels changing: only the
+      approach makes the escape neuron fire. A pixel-difference detector cannot tell these apart.</p>
+    <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>On a laptop (i5-10500H, GTX 1650 Max-Q 4 GB)</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>The fly, FlyVis with CUDA</td><td class="num">0.31 s per second of video</td></tr>
+        <tr><td>The fly, on the CPU only</td><td class="num">≈1 s per second of video</td></tr>
+        <tr><td>d1-2B in Pithos, Vulkan, one 256 px picture</td><td class="num">≈0.9 s, ≈180 tokens</td></tr>
+        <tr><td>Video memory, fly and d1 together</td><td class="num">3.2 GB</td></tr>
+        <tr><td>For comparison: a pixel-difference motion detector</td><td class="num">0.7 ms per frame</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="muted" style="margin-top:18px">Being a fly is expensive: hundreds of times the cost of a simple motion
+      detector. What it buys is the biology, and the difference between something passing and something coming.</p>
+  </div>
+</section>
+
+<section id="glossary">
+  <div class="wrap">
+    <h2>Glossary</h2>
+    <h3>The words on the screen.</h3>
+    <dl class="glossary">
+      <dt>Ommatidium</dt><dd>One of the units of the compound eye, each with its own lens; the fly's "pixel". facet's eye has 721.</dd>
+      <dt>Connectome</dt><dd>The complete wiring diagram of a nervous system, neuron by neuron and synapse by synapse, mapped from electron microscopy.</dd>
+      <dt>T4 and T5</dt><dd>The fly's elementary motion detectors. T4 responds to brightening (ON) edges, T5 to darkening (OFF) ones; each comes in four subtypes, one per direction.</dd>
+      <dt>Optic flow</dt><dd>The pattern of motion across the whole eye: sliding when the scene moves, expanding when something approaches.</dd>
+      <dt>Looming</dt><dd>An object growing fast in the visual field: something on a collision course.</dd>
+      <dt>LPLC2</dt><dd>Lobula plate / lobula columnar neurons of type 2: looming detectors that need outward motion in every direction.</dd>
+      <dt>Giant Fiber</dt><dd>A pair of very large descending neurons (DNp01) that trigger the fly's fastest escape take-off.</dd>
+      <dt>d1-2B</dt><dd>A 2-billion-parameter decision model by Liquid AI: it answers questions about a picture with probabilities, choosing among given options.</dd>
+    </dl>
   </div>
 </section>
 
