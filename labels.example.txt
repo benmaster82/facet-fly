@@ -1,0 +1,11 @@
+# Answers d1 may give when the fly raises an alarm, one per line:
+#   name                      what facet prints and logs
+#   name: what it means       d1 reads the meaning, facet prints the name
+# Use with:  python facet.py --labels-file labels.example.txt --question "What is in the garden?"
+cat: A cat
+dog: A dog
+bird: A bird
+person: A person
+bike: A bicycle
+car: A car
+leaves: Leaves or branches moving in the wind
