@@ -178,6 +178,7 @@ Example, in PowerShell: `python facet.py --json | ForEach-Object { $_ | ConvertF
 | `data/lplc2-calibration.npz` | preferred direction and selectivity of each T4/T5 subtype in FlyVis's 50 networks, measured with moving edges |
 | `data/lplc2-to-gf.csv` | LPLC2 → Giant Fiber synapses, FlyWire v783 |
 | `labels.example.txt` | an example of custom labels |
+| `CITATIONS.bib` | the works facet is built on, in BibTeX |
 | `docs/index.html` | the project's landing page |
 
 ## Honest limits
@@ -191,22 +192,71 @@ Example, in PowerShell: `python facet.py --json | ForEach-Object { $_ | ConvertF
   real flies, whose slower escapes do not use it.
 - d1 picks one of the labels it is given; something not in the list becomes `other` or the closest label.
 
-## Related projects and references
+## Citations
 
-- [FlyVis](https://github.com/TuragaLab/flyvis): Lappalainen et al., *Connectome-constrained networks predict
-  neural activity across the fly visual system*, Nature 2024.
-- [FlyWire](https://flywire.ai): Dorkenwald et al., *Neuronal wiring diagram of an adult brain*, Nature 2024;
-  synapse counts from release v783.
-- Klapoetke et al., *Ultra-selective looming detection from radial motion opponency*, Nature 2017 (LPLC2).
-- von Reyn et al., *A spike-timing mechanism for action selection*, Nature Neuroscience 2014 (Giant Fiber
-  escapes).
-- Shiu et al., *A Drosophila computational brain model reveals sensorimotor processing*, Nature 2024 (the 20 ms
-  membrane time constant).
-- [d1-2B](https://huggingface.co/LiquidAI/d1-2B) and [its GGUF files](https://huggingface.co/LiquidAI/d1-2B-GGUF),
-  Liquid AI.
-- [Pithos](https://github.com/benmaster82/Pithos): the C inference engine that serves d1 on the GPU.
+If you use facet in teaching, an exhibition or a publication, please cite the work it is built on. All
+entries, with BibTeX, are in [`CITATIONS.bib`](CITATIONS.bib); metadata from Crossref and from the authors'
+own pages.
 
-## License
+**The fly's visual system.** [FlyVis](https://github.com/TuragaLab/flyvis), cited as its authors ask:
 
-facet's code is under the MIT License (`LICENSE`). The models and data it downloads keep their own terms: FlyVis
-(see its repository), FlyWire data (see flywire.ai), d1-2B (LFM Open License v1.0).
+- Lappalainen, J. K., Tschopp, F. D., Prakhya, S., McGill, M., Nern, A., Shinomiya, K., Takemura, S., Gruntman,
+  E., Macke, J. H. & Turaga, S. C. Connectome-constrained networks predict neural activity across the fly visual
+  system. *Nature* 634, 1132–1140 (2024). https://doi.org/10.1038/s41586-024-07939-3
+
+**The connectome.** [FlyWire](https://codex.flywire.ai/about_flywire) asks every user to co-cite Dorkenwald et
+al. and Schlegel et al., and to credit the papers behind the data used. facet uses synapses and connectivity of
+release v783 (synapses predicted before July 2025) and cell type annotations:
+
+- Dorkenwald, S., Matsliah, A., Sterling, A. R. et al. Neuronal wiring diagram of an adult brain. *Nature* 634,
+  124–138 (2024). https://doi.org/10.1038/s41586-024-07558-y
+- Schlegel, P., Yin, Y., Bates, A. S. et al. Whole-brain annotation and multi-connectome cell typing of
+  Drosophila. *Nature* 634, 139–152 (2024). https://doi.org/10.1038/s41586-024-07686-5
+- Zheng, Z., Lauritzen, J. S., Perlman, E. et al. A complete electron microscopy volume of the brain of adult
+  Drosophila melanogaster. *Cell* 174, 730–743.e22 (2018). https://doi.org/10.1016/j.cell.2018.06.019
+- Buhmann, J., Sheridan, A., Malin-Mayor, C. et al. Automatic detection of synaptic partners in a whole-brain
+  Drosophila electron microscopy data set. *Nature Methods* 18, 771–774 (2021).
+  https://doi.org/10.1038/s41592-021-01183-7
+- Heinrich, L., Funke, J., Pape, C., Nunez-Iglesias, J. & Saalfeld, S. Synaptic cleft segmentation in
+  non-isotropic volume electron microscopy of the complete Drosophila brain. *MICCAI 2018*, LNCS, 317–325
+  (2018). https://doi.org/10.1007/978-3-030-00934-2_36
+- Matsliah, A., Yu, S., Kruk, K. et al. Neuronal parts list and wiring diagram for a visual system. *Nature* 634,
+  166–180 (2024). https://doi.org/10.1038/s41586-024-07981-1
+
+The v783 connectivity comes from the export of Shiu et al. ([philshiu/Drosophila_brain_model](https://github.com/philshiu/Drosophila_brain_model)),
+whose whole-brain model also gives the Giant Fiber's 20 ms time constant, and the annotations from
+[flyconnectome/flywire_annotations](https://github.com/flyconnectome/flywire_annotations):
+
+- Shiu, P. K., Sterne, G. R., Spiller, N., Franconville, R., Sandoval, A. et al. A Drosophila computational brain
+  model reveals sensorimotor processing. *Nature* 634, 210–219 (2024). https://doi.org/10.1038/s41586-024-07763-9
+
+**LPLC2 and the Giant Fiber.**
+
+- Klapoetke, N. C., Nern, A., Peek, M. Y., Rogers, E. M., Breads, P., Rubin, G. M., Reiser, M. B. & Card, G. M.
+  Ultra-selective looming detection from radial motion opponency. *Nature* 551, 237–241 (2017).
+  https://doi.org/10.1038/nature24626
+- von Reyn, C. R., Breads, P., Peek, M. Y., Zheng, G. Z., Williamson, W. R., Yee, A. L., Leonardo, A. & Card,
+  G. M. A spike-timing mechanism for action selection. *Nature Neuroscience* 17, 962–970 (2014).
+  https://doi.org/10.1038/nn.3741
+
+**The vision model.** [d1-2B](https://huggingface.co/LiquidAI/d1-2B) and
+[its GGUF files](https://huggingface.co/LiquidAI/d1-2B-GGUF), cited as Liquid AI asks:
+
+- Liquid AI. Open d1: Edge decision models for text, vision, and audio. *Liquid AI Blog* (2026).
+  https://www.liquid.ai/blog/open-d1
+
+**The inference engine.** [Pithos](https://github.com/benmaster82/Pithos), which serves d1 on the GPU.
+
+## License and terms
+
+facet's code is under the MIT License (`LICENSE`). facet does not redistribute models: `setup.ps1` downloads
+them, and they keep their own terms.
+
+- **FlyVis**: code under the MIT License, Copyright (c) 2023 Janne K. Lappalainen, Fabian D. Tschopp, Mason
+  McGill, Jakob H. Macke, Srinivas C. Turaga. No separate license is stated for the pretrained networks.
+- **FlyWire**: no license for the connectome data is stated on its pages; credit it as above, and ask
+  flywire@princeton.edu for questions on data credits. `data/lplc2-to-gf.csv` holds synapse counts derived from
+  release v783.
+- **d1-2B**: [LFM Open License v1.0](https://huggingface.co/LiquidAI/d1-2B/blob/main/LICENSE) (Liquid AI, Inc.).
+  Its rights for commercial use are conditioned on annual revenue below 10 million US dollars; read the license
+  before using facet commercially.
