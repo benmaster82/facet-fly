@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/pandora-mark.svg" width="72" alt="Pandora Lab"></p>
 
 <h1 align="center">facet</h1>
-<p align="center"><b>A fly's eye, live, in your terminal.</b><br>Pandora Lab</p>
+<p align="center"><b>A fly's eye, live, in your terminal.</b><br>Pandora Lab · <a href="https://benmaster82.github.io/facet-fly/">website</a></p>
 
 facet shows your webcam through the eye of a fruit fly. A model of the fly's visual system, built from its
 connectome, watches the camera in real time; when something moves or is about to hit, the fly raises an alarm
@@ -94,7 +94,7 @@ d1 about 0.9 s per picture, 3.2 GB of video memory for both.
 ## Install
 
 ```powershell
-git clone <this repository> facet
+git clone https://github.com/benmaster82/facet-fly.git facet
 cd facet
 powershell -ExecutionPolicy Bypass -File setup.ps1
 ```
