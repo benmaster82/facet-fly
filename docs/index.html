@@ -95,6 +95,11 @@
   dl.glossary dt, dl.glossary dd { padding: 12px 0; border-bottom: 1px solid var(--line); margin: 0; }
   dl.glossary dt { font-weight: 600; }
   dl.glossary dd { color: var(--ice-2); }
+  .shots { display: grid; grid-template-columns: 1fr; gap: 26px; margin-top: 30px; }
+  .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #000; }
+  .shots img { display: block; width: 100%; height: auto; }
+  .shots figcaption { border-top: 1px solid var(--line); padding: 14px 18px; color: var(--ice-2); font-size: 14.5px; }
+  .shots figcaption b { color: var(--ice); font-weight: 600; }
   footer { border-top: 1px solid var(--line); padding: 36px 0 56px; display: flex; align-items: center; gap: 12px; color: var(--ice-2); font-size: 14px; flex-wrap: wrap; }
   footer .mark { width: 22px; height: 22px; color: var(--ice); }
   footer .right { margin-left: auto; }
@@ -181,6 +186,29 @@
     <p class="muted" style="margin-top:26px">The screen also shows the science underneath: the eight T4/T5 subtypes
       (ON and OFF), the flow over the whole eye, where the looming detectors look, and the Giant Fiber's rise time.
       With <code>--json</code> every alarm and every signal can be recorded or sent to another program.</p>
+  </div>
+</section>
+
+<section id="screens">
+  <div class="wrap">
+    <h2>In the terminal</h2>
+    <h3>Real screenshots, not mock-ups.</h3>
+    <div class="shots">
+      <figure>
+        <img src="screen-danger.png" width="1230" height="565" loading="lazy"
+             alt="facet in a terminal: the fly eye coloured by motion, the Giant Fiber at 2.26 and a DANGER alarm">
+        <figcaption><b>Danger.</b> A dark object approaches fast: the looming detectors drive the Giant Fiber to
+          2.26, far above its 0.8 threshold, and d1 is asked what it was.</figcaption>
+      </figure>
+      <figure>
+        <img src="screen-passage.png" width="1230" height="565" loading="lazy"
+             alt="facet in a terminal: a dark object crossing the eye, T4/T5 above rest and a PASSAGE alarm">
+        <figcaption><b>Passage.</b> A dark object crosses sideways: T4/T5 rise above their rest level, each column
+          coloured by the direction it sees, while LPLC2 and the Giant Fiber stay low.</figcaption>
+      </figure>
+    </div>
+    <p class="muted" style="margin-top:22px">facet running on two of our recorded webcam clips. They are greyscale
+      and show no clear object, so d1's answers here are wrong; they are left exactly as it gave them.</p>
   </div>
 </section>
 
