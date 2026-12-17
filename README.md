@@ -8,30 +8,13 @@ connectome, watches the camera in real time; when something moves or is about to
 and a small vision model, d1-2B running locally in [Pithos](https://github.com/benmaster82/Pithos), says what it
 was. Everything runs on your own computer.
 
-```
-            ▄▄███▄▄                         ▄█████▄
-        ▄▄███████████▄▄                    ████████▀▄
-    ▄▄███████████████████▄▄               █████████ █   Pandora Lab
-▄▄███████████████████████████▄▄          ▄██████  ███   facet · a fly's eye, live
-███████████████████████████████         ▄███████▄▄██▀   FlyVis on CUDA · d1-2B on Pithos
-███████████████████████████████          ▀▀▀▀▀████▀
-███████████████████████████████
-███████████████████████████████         status  watching   skipped 0%
-███████████████████████████████         keys    [p] passage ●  [d] danger ●  [q] quit
-███████████████████████████████         d1 picks hand, face, phone, book, cup, ball, paper…
-███████████████████████████████
-▀█████████████████████████████▀         T4/T5  ▁▁▁▂▁▁▃▇▅▂▁▁▁▁▁  +0.004 / 0.008
-   ▀▀█████████████████████▀▀            LPLC2  ▁▁▁▁▁▁▁▃█▂▁▁▁▁▁  3/37 active
-       ▀▀█████████████▀▀                GF     ▁▁▁▁▁▁▁▂█▃▁▁▁▁▁  1.55 / 0.8
-           ▀▀█████▀▀
-               ▀                        T4 ON  →▄ ↗▁ ↑▁ ←▁    T5 OFF →█ ↑▁ ←▁ ↓▁
-                                        ON share 37%   whole field ← 0.41  exp +0.21  rot +0.01
-            → ↑ ← ↓                     LPLC2 hotspot az +19° el -32°
+<p align="center"><img src="docs/screen-danger.png" alt="facet: the Giant Fiber fires on a dark object approaching the camera" width="820"></p>
+<p align="center"><img src="docs/screen-passage.png" alt="facet: T4/T5 report something crossing the view" width="820"></p>
 
-        DANGER → hand 86%               15:42:07  danger  1.552  → hand 86% 0.9 s
-```
-In the terminal each column of the eye is coloured by the direction of motion its T4/T5 cells see, and the LPLC2
-cells glow white.
+Real screenshots of facet on two of our recorded webcam clips: above, a dark object approaching fast (the Giant Fiber
+reaches 2.26, DANGER); below, a dark object crossing sideways (PASSAGE). Each column of the eye is coloured by
+the direction of motion its T4/T5 cells see, and the LPLC2 cells glow white. The clips are greyscale, and d1's
+answers are what it really said about them, wrong ones included.
 
 ## Who it is for
 

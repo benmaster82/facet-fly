@@ -28,6 +28,21 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 os.environ.setdefault("FLYVIS_ROOT_DIR", str(HERE / ".cache" / "flyvis"))
 
+import h5py  # noqa: E402
+import datamate.directory  # noqa: E402
+
+
+def _write_h5(path, val):
+    # datamate 1.0.0 opens a new file, fails to find its dataset and deletes it while still open, which
+    # Windows refuses: the first run, when FlyVis builds the connectome cache, crashed. Write it plainly.
+    val = np.asarray(val)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with h5py.File(path, libver="latest", mode="w") as f:
+        f["data"] = val
+
+
+datamate.directory._write_h5 = _write_h5
+
 import torch  # noqa: E402
 import flyvis  # noqa: E402
 from flyvis.datasets.rendering.eye import BoxEye  # noqa: E402
