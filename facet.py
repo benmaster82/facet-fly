@@ -67,6 +67,8 @@ LABELS = {
     "clothing": "Clothing or fabric", "other": "Something else",
 }
 QUESTION = "What is the main object closest to the camera in this picture?"
+FLY_ERROR_LINES = 12     # lines of a crashed child's output shown in the error
+PITHOS_LOG = HERE / ".cache" / "pithos.log"
 
 
 def read_labels(args):
@@ -95,6 +97,15 @@ def read_labels(args):
 
 def log(message):
     print(f"facet: {message}", file=sys.stderr, flush=True)
+
+
+def tail(path, lines=FLY_ERROR_LINES):
+    """The last lines of a log file, indented for an error message; empty if there are none."""
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace").strip().splitlines()[-lines:]
+    except OSError:
+        return ""
+    return (":\n  " + "\n  ".join(text) + f"\n  (full log: {path})") if text else ""
 
 
 class Trigger:
@@ -137,6 +148,51 @@ def crop(now, before):
     return Image.fromarray(now[top:top + side, left:left + side])
 
 
+def square(rgb):
+    """The centre square of a camera frame, SIDE x SIDE: the fly reads exactly CHUNK * SIDE * SIDE bytes per
+    chunk, so a 1280 x 720 or 1920 x 1080 camera must give the same picture size as a 640 x 480 one."""
+    h, w = rgb.shape[:2]
+    s = min(h, w)
+    top, left = (h - s) // 2, (w - s) // 2
+    rgb = rgb[top:top + s, left:left + s]
+    if s != SIDE:
+        rgb = np.asarray(Image.fromarray(rgb).resize((SIDE, SIDE), Image.BILINEAR))
+    return np.ascontiguousarray(rgb)
+
+
+def list_cameras():
+    """The DirectShow video devices, by name, as FFmpeg lists them; empty if it cannot tell."""
+    import av.logging
+    level = av.logging.get_level()
+    av.logging.set_level(av.logging.INFO)
+    try:
+        with av.logging.Capture() as messages:
+            try:
+                av.open("dummy", format="dshow", options={"list_devices": "true"}).close()
+            except (av.error.FFmpegError, OSError, ValueError):
+                pass              # FFmpeg lists the devices and then fails to open "dummy": expected
+    finally:
+        av.logging.set_level(level)
+    return parse_cameras(message for _, _, message in messages)
+
+
+def parse_cameras(lines):
+    """Video device names from FFmpeg's dshow listing: lines like '"HD Webcam" (video)', or, in older
+    FFmpeg, the names that follow 'DirectShow video devices' until the audio section."""
+    names, section = [], None
+    for line in lines:
+        line = line.strip()
+        if "DirectShow video devices" in line:
+            section = "video"
+        elif "DirectShow audio devices" in line:
+            section = "audio"
+        match = re.match(r'^"(.+)"(?:\s*\((video|audio|none)\))?', line)
+        if match and (match[2] == "video" or (match[2] is None and section == "video")):
+            if match[1] not in names:
+                names.append(match[1])
+    return names
+
+
 class Facet:
     def __init__(self, args):
         self.args = args
@@ -163,6 +219,8 @@ class Facet:
         self.version = 0                  # bumped on every chunk, so the screen redraws only on news
         self.chunk = {}
         self.processes = []
+        self.error = None
+        self.fly_errors = collections.deque(maxlen=FLY_ERROR_LINES)   # the fly's last stderr lines, for a crash report
         self.stop = threading.Event()
 
     # -- processes ----------------------------------------------------------
@@ -176,6 +234,8 @@ class Facet:
             process.kill()
 
     def _fail(self, message):
+        if self.stop.is_set():        # already closing: a child that dies now was killed by us
+            return
         self.error = message
         log(message)
         self.close()
@@ -191,10 +251,12 @@ class Facet:
             if missing:
                 self._fail("d1 is missing: " + ", ".join(missing) + " (see README, step 3)")
                 return
+            PITHOS_LOG.parent.mkdir(parents=True, exist_ok=True)
             try:
-                self.processes.append(subprocess.Popen(
-                    [self.args.pithos, "-m", self.args.model, "--mmproj", self.args.mmproj,
-                     "--server", "--port", str(self.args.port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                with open(PITHOS_LOG, "wb") as out:   # Pithos's own messages, read back if it fails
+                    self.processes.append(subprocess.Popen(
+                        [self.args.pithos, "-m", self.args.model, "--mmproj", self.args.mmproj,
+                         "--server", "--port", str(self.args.port)], stdout=out, stderr=subprocess.STDOUT))
             except OSError:
                 self._fail(f"cannot start Pithos ('{self.args.pithos}'): set --pithos or FACET_PITHOS (README, step 4)")
                 return
@@ -204,7 +266,8 @@ class Facet:
                 break
             except OSError:
                 if self.processes and self.processes[-1].poll() is not None:
-                    self._fail("Pithos stopped while loading d1")
+                    self._fail(f"Pithos stopped while loading d1 (exit code {self.processes[-1].returncode})"
+                               + tail(PITHOS_LOG))
                     return
                 time.sleep(0.5)
         self.phase = "starting the fly"
@@ -251,10 +314,19 @@ class Facet:
 
     def _start_fly(self):
         fly = subprocess.Popen([self.args.fly_python, str(HERE / "fly_stream.py"), "--serve"], cwd=HERE,
-                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.processes.append(fly)
         threading.Thread(target=self._feed, args=(fly,), daemon=True).start()
         threading.Thread(target=self._read, args=(fly,), daemon=True).start()
+        threading.Thread(target=self._errors, args=(fly,), daemon=True).start()
+
+    def _errors(self, fly):
+        """Keep the fly's last stderr lines (PyTorch, FlyVis), so a crash can say why. Reading them also keeps
+        the pipe from filling up and blocking the fly."""
+        for line in fly.stderr:
+            text = line.decode(errors="replace").rstrip()
+            if text:
+                self.fly_errors.append(text)
 
     def _feed(self, fly):
         try:
@@ -291,9 +363,17 @@ class Facet:
                     values = [float(v) for v in text.split()]
                 except ValueError:
                     continue      # a library's message
+                if not values or not self.sent:
+                    continue      # a line of numbers that is not a Giant Fiber trace
                 self.chunk = {"start": self.sent.popleft() / CAMERA_FPS, "passage": 0.0, "gf": max(values)}
                 for j, v in enumerate(values):
                     self._giant_fiber(self.chunk["start"] + j / FLY_FPS, v)
+        # stdout closed: the fly has exited. Unless we are quitting, that is a crash.
+        code = fly.wait()
+        time.sleep(0.2)           # let _errors collect the last lines
+        why = "\n  ".join(self.fly_errors)
+        self._fail(f"the fly stopped (exit code {code})" + (f":\n  {why}" if why else "")
+                   + ("" if self.fly_on else "\n  (before it was ready: check that setup.ps1 completed, README step 1)"))
 
     def _motion(self, t, m):
         self.rest.append(m)
@@ -373,19 +453,33 @@ class Facet:
 
     # -- the camera ---------------------------------------------------------
     def _capture(self):
-        try:
-            camera = av.open(f"video={self.args.camera}", format="dshow",
-                             options={"framerate": str(CAMERA_FPS), "video_size": "640x480"})
-        except av.error.FFmpegError as error:
-            log(f"cannot open the camera '{self.args.camera}': {error}")
-            self.close()
+        name = self.args.camera
+        if name is None:
+            found = list_cameras()
+            if not found:
+                self._fail("no camera found; name one with --camera (python facet.py --list-cameras)")
+                return
+            name = found[0]
+            log(f"camera: {name}" + (f" (others: {', '.join(found[1:])}; choose with --camera)" if found[1:] else ""))
+        camera = None
+        # 640 x 480 first, as the fly was tuned on it; then whatever the camera offers, squared below.
+        for options in ({"framerate": str(CAMERA_FPS), "video_size": "640x480"}, {"framerate": str(CAMERA_FPS)}, {}):
+            try:
+                camera = av.open(f"video={name}", format="dshow", options=options)
+                break
+            except av.error.FFmpegError as error:
+                last = error
+        if camera is None:
+            found = list_cameras()
+            self._fail(f"cannot open the camera '{name}': {last}"
+                       + (f"\n  cameras found: {', '.join(found)}" if found else ""))
             return
         gray = []
         weights = np.array([0.299, 0.587, 0.114], np.float32)
         for frame in camera.decode(video=0):
             if self.stop.is_set():
                 break
-            rgb = frame.to_ndarray(format="rgb24")[:, 80:80 + SIDE]
+            rgb = square(frame.to_ndarray(format="rgb24"))
             self.frames.append((self.captured, rgb))
             self.captured += 1
             gray.append((rgb @ weights).astype(np.uint8))
@@ -682,7 +776,8 @@ def main():
     ap.add_argument("--no-danger", action="store_true", help="start with the danger alarm off")
     ap.add_argument("--threshold", type=float, default=0.8, help="Giant Fiber level for danger (default 0.8)")
     ap.add_argument("--passage", type=float, default=0.008, help="T4/T5 rise above rest for a passage (default 0.008)")
-    ap.add_argument("--camera", default="HD Webcam", help="DirectShow camera name")
+    ap.add_argument("--camera", default=None, help="DirectShow camera name (default: the first one found)")
+    ap.add_argument("--list-cameras", action="store_true", help="list the cameras found and exit")
     ap.add_argument("--labels", metavar="LIST",
                     help='what d1 may answer, comma separated: --labels "cat, dog, bird" (default: 15 desk objects)')
     ap.add_argument("--labels-file", metavar="FILE",
@@ -699,6 +794,10 @@ def main():
     ap.add_argument("--mmproj", default=str(HERE / "models" / "mmproj-d1-2B-F16.gguf"), help="d1-2B vision projector")
     ap.add_argument("--port", type=int, default=8096, help="Pithos port (an instance already there is reused)")
     args = ap.parse_args()
+    if args.list_cameras:
+        found = list_cameras()
+        print("\n".join(found) if found else "facet: no camera found", file=sys.stdout if found else sys.stderr)
+        sys.exit(0 if found else 1)
 
     f = Facet(args)
     f.start()
@@ -713,7 +812,7 @@ def main():
         pass
     finally:
         f.close()
-        if getattr(f, "error", None):
+        if f.error:
             sys.exit(f"facet: {f.error}")
 
 

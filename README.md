@@ -66,7 +66,7 @@ of video rather than fall behind, and the screen says how much it skipped.
 |---|---|
 | System | Windows 10 or 11 (the camera is read through DirectShow) |
 | GPU | NVIDIA with 4 GB or more, driver 560 or newer (CUDA 12.6 for the fly, Vulkan for Pithos). Without one, both run on the CPU, but the fly falls behind real time |
-| Camera | any webcam (`--camera "Name"`; the default is `HD Webcam`) |
+| Camera | any webcam, any resolution (the first one found; `--list-cameras` to see them, `--camera "Name"` to choose) |
 | Python | 3.12 |
 | Disk | about 6 GB: Python packages 4 GB, FlyVis models 0.8 GB, d1-2B 1.5 GB |
 | Pithos | built from [github.com/benmaster82/Pithos](https://github.com/benmaster82/Pithos) |
@@ -116,7 +116,8 @@ python facet.py --log alarms.jsonl                # keep the alarms while watchi
 | `--no-other` | do not add `other` to your labels |
 | `--no-passage`, `--no-danger` | start with an alarm off |
 | `--threshold`, `--passage` | Giant Fiber level for danger (0.8), T4/T5 rise for a passage (0.008) |
-| `--camera NAME` | DirectShow camera name |
+| `--camera NAME` | DirectShow camera name (default: the first one found) |
+| `--list-cameras` | list the cameras found and exit |
 | `--save DIR` | save each alarm's picture (off by default: nothing is stored) |
 | `--json`, `--stream`, `--log FILE` | machine-readable output, see below |
 | `--pithos`, `--model`, `--mmproj`, `--port` | where Pithos and d1 are |
@@ -163,6 +164,18 @@ Example, in PowerShell: `python facet.py --json | ForEach-Object { $_ | ConvertF
 | `labels.example.txt` | an example of custom labels |
 | `CITATIONS.bib` | the works facet is built on, in BibTeX |
 | `docs/index.html` | the project's landing page |
+| `tests/` | tests of facet's pure functions (alarms, crop, labels, camera frames); no GPU or camera needed |
+
+If the fly or Pithos stops, facet says why: the fly's last error lines, or the end of `.cache/pithos.log`.
+
+### Tests
+
+```
+pip install numpy pillow av pytest
+python -m pytest tests
+```
+
+They also run on every push, on Windows and Linux (`.github/workflows/tests.yml`).
 
 ## Honest limits
 
