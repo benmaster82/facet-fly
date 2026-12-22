@@ -8,13 +8,14 @@ connectome, watches the camera in real time; when something moves or is about to
 and a small vision model, d1-2B running locally in [Pithos](https://github.com/benmaster82/Pithos), says what it
 was. Everything runs on your own computer.
 
-<p align="center"><img src="docs/screen-danger.png" alt="facet: the Giant Fiber fires on a dark object approaching the camera" width="820"></p>
-<p align="center"><img src="docs/screen-passage.png" alt="facet: T4/T5 report something crossing the view" width="820"></p>
+<p align="center"><img src="docs/screen-danger.png" alt="facet: a hand coming at the webcam, DANGER on while d1 is still looking" width="820"></p>
+<p align="center"><img src="docs/screen-passage.png" alt="facet: T4/T5 above their limit and a PASSAGE alarm" width="820"></p>
 
-Real screenshots of facet on two of our recorded webcam clips, taken with an earlier version of the interface: above, a dark object approaching fast (the Giant Fiber
-reaches 2.26, DANGER); below, a dark object crossing sideways (PASSAGE). Each column of the eye is coloured by
-the direction of motion its T4/T5 cells see, and the LPLC2 cells glow white. The clips are greyscale, and d1's
-answers are what it really said about them, wrong ones included.
+Real screenshots of facet on a live webcam, in a lit room. Above, a hand comes at the camera: the Giant Fiber
+peaks at 1.0, above its 0.8 limit, and DANGER is on at once, while d1 is still looking (a second later it said
+hand, 97%). Below, something crosses the view: T4/T5 rise above their limit (PASSAGE) and d1 says face. Each
+column of the eye is coloured by the direction of motion its T4/T5 cells see, and the squares are the LPLC2
+cells, brighter when they fire. d1's answers are what it really said.
 
 ## Who it is for
 
