@@ -5,87 +5,246 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>facet · Pandora Lab</title>
 <meta name="description" content="facet shows your webcam through the eye of a fruit fly, live, in the terminal: a connectome-based model of the fly's visual system raises the alarm, a local AI says what it saw.">
+<meta property="og:title" content="facet · a fly's eye, live">
+<meta property="og:description" content="Your webcam through the eye of a fruit fly: 45,669 neurons wired from the connectome, an escape neuron that fires when something comes at you, and a local AI that says what it was.">
+<meta property="og:image" content="https://benmaster82.github.io/facet-fly/screen-danger.png">
+<meta name="theme-color" content="#000000">
 <style>
   :root {
     --bg: #000;
+    --panel: #07090c;
     --ice: #e8f4fa;
     --ice-2: rgba(232, 244, 250, .66);
     --ice-3: rgba(232, 244, 250, .38);
     --line: rgba(232, 244, 250, .14);
+    --danger: #f05a5a;
+    --passage: #5b9cf5;
+    --amber: #f2b84b;
+    --right: #ff5a5a; --up: #4ade80; --left: #22d3ee; --down: #a78bfa;
     --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
   }
   * { box-sizing: border-box; }
-  html { background: var(--bg); }
+  html { background: var(--bg); scroll-behavior: smooth; }
   body { margin: 0; background: var(--bg); color: var(--ice);
          font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
-         -webkit-font-smoothing: antialiased; }
+         -webkit-font-smoothing: antialiased; overflow-x: clip; }
   a { color: var(--ice); text-decoration: underline; text-decoration-color: var(--ice-3); text-underline-offset: 3px; }
   a:hover { text-decoration-color: var(--ice); }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
-  nav { display: flex; align-items: center; gap: 12px; padding: 22px 0; }
-  nav .mark { width: 28px; height: 28px; color: var(--ice); }
+  code { font-family: var(--mono); font-size: .9em; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* nav */
+  .navbar { position: sticky; top: 0; z-index: 10; background: rgba(0,0,0,.72); backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid transparent; transition: border-color .3s; }
+  .navbar.scrolled { border-bottom-color: var(--line); }
+  nav { display: flex; align-items: center; gap: 12px; padding: 16px 0; }
+  nav .mark { width: 26px; height: 26px; color: var(--ice); }
   nav .lab { font-weight: 600; letter-spacing: .02em; }
-  nav .links { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+  nav .links { margin-left: auto; display: flex; gap: 22px; font-size: 15px; align-items: center; }
   nav .links a { text-decoration: none; color: var(--ice-2); }
   nav .links a:hover { color: var(--ice); }
-  header.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; padding: 56px 0 72px; }
-  h1 { font-size: clamp(56px, 9vw, 104px); line-height: .95; margin: 0 0 18px; letter-spacing: -.03em; font-weight: 700; }
-  .tagline { font-size: clamp(20px, 2.6vw, 26px); line-height: 1.35; margin: 0 0 22px; }
-  .lead { color: var(--ice-2); margin: 0 0 30px; max-width: 34em; }
+  nav .links a.gh { color: var(--ice); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; }
+
+  /* hero */
+  header.hero { position: relative; display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: center;
+                padding: 64px 0 88px; }
+  header.hero::before { content: ""; position: absolute; inset: -120px -40vw auto auto; width: 900px; height: 900px; pointer-events: none;
+                        background: radial-gradient(closest-side, rgba(91,156,245,.10), rgba(167,139,250,.05) 45%, transparent 70%); }
+  .kicker { font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ice-2);
+            display: inline-flex; gap: 10px; align-items: center; margin-bottom: 22px; }
+  .kicker .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 12px var(--danger);
+                 animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  h1 { font-size: clamp(44px, 6.4vw, 80px); line-height: .98; margin: 0 0 22px; letter-spacing: -.035em; font-weight: 700; }
+  h1 .grad { background: linear-gradient(100deg, var(--right), var(--amber) 30%, var(--up) 52%, var(--left) 74%, var(--down));
+             -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { color: var(--ice-2); margin: 0 0 30px; max-width: 32em; font-size: 18.5px; }
+  .lead b { color: var(--ice); font-weight: 600; }
   .cta { display: flex; gap: 12px; flex-wrap: wrap; }
-  .btn { display: inline-block; padding: 11px 18px; border-radius: 999px; border: 1px solid var(--ice); text-decoration: none;
-         font-weight: 600; font-size: 15px; }
+  .btn { display: inline-block; padding: 12px 20px; border-radius: 999px; border: 1px solid var(--ice); text-decoration: none;
+         font-weight: 600; font-size: 15px; transition: transform .15s, background .15s; }
+  .btn:hover { transform: translateY(-1px); }
   .btn.solid { background: var(--ice); color: var(--bg); }
   .btn:not(.solid):hover { background: rgba(232, 244, 250, .08); }
-  .terminal { border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; background: #000;
-              box-shadow: 0 0 0 1px rgba(232,244,250,.03), 0 30px 80px rgba(232,244,250,.05); }
-  .terminal .bar { display: flex; gap: 6px; margin-bottom: 14px; }
+  .facts { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 34px; font: 13px/1.4 var(--mono); color: var(--ice-3); }
+  .facts b { display: block; font: 600 22px/1.2 var(--mono); color: var(--ice); letter-spacing: -.02em; }
+
+  /* the live eye */
+  .terminal { position: relative; border: 1px solid var(--line); border-radius: 16px; background: var(--panel);
+              box-shadow: 0 0 0 1px rgba(232,244,250,.03), 0 40px 120px rgba(91,156,245,.08); overflow: hidden; }
+  .terminal .bar { display: flex; align-items: center; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--line);
+                   font: 12px var(--mono); color: var(--ice-3); }
   .terminal .bar i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ice-3); display: block; }
-  .terminal pre { margin: 0; font: 12px/1.05 var(--mono); color: var(--ice); overflow-x: auto; }
-  .terminal .eye { display: block; width: 100%; max-width: 340px; margin: 0 auto; color: var(--ice); }
-  .terminal .under { text-align: center; color: var(--ice-2); margin-top: 10px; font: 12.5px/1.6 var(--mono); }
-  .terminal .under b { color: var(--ice); }
-  section { padding: 72px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .16em; color: var(--ice-2); margin: 0 0 14px; font-weight: 600; }
-  h3 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; margin: 0 0 22px; letter-spacing: -.01em; font-weight: 650; max-width: 22em; }
+  .terminal .bar span { margin-left: 8px; }
+  .terminal .bar .fps { margin-left: auto; }
+  .status { font: 600 13px/1 var(--mono); padding: 9px 14px; background: rgba(232,244,250,.06); color: var(--ice-2);
+            display: flex; gap: 12px; transition: background .2s, color .2s; letter-spacing: .02em; }
+  .status.passage { background: #173a6b; color: var(--ice); }
+  .status.danger { background: #8f1d1d; color: #fff; }
+  .status .side { margin-left: auto; font-weight: 400; opacity: .85; }
+  .eyebox { position: relative; aspect-ratio: 1 / .92; cursor: crosshair; touch-action: pan-y; }
+  .eyebox canvas, .eyebox img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .eyebox img { object-fit: cover; object-position: 0 0; }
+  .js .eyebox img { display: none; }
+  .hud { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; padding: 14px 16px 16px;
+         border-top: 1px solid var(--line); font: 12px/1.2 var(--mono); color: var(--ice-2); }
+  .hud .meter { position: relative; height: 6px; border-radius: 3px; background: rgba(232,244,250,.08); overflow: hidden; }
+  .hud .meter i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; }
+  .hud .meter.m i { background: var(--passage); }
+  .hud .meter.l i { background: #c7d0d8; }
+  .hud .meter.g i { background: var(--amber); }
+  .hud .meter.g.over i { background: var(--danger); }
+  .hud .meter u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ice-3); }
+  .hud output { color: var(--ice); min-width: 4.5em; text-align: right; }
+  .legend { display: flex; justify-content: center; gap: 16px; padding: 0 0 14px; font: 12px var(--mono); color: var(--ice-2); }
+  .legend .r { color: var(--right); } .legend .u { color: var(--up); } .legend .lf { color: var(--left); } .legend .d { color: var(--down); }
+  .hint { text-align: center; color: var(--ice-3); font-size: 13.5px; margin: 14px 0 0; }
+
+  /* sections */
+  section { padding: 96px 0; border-top: 1px solid var(--line); }
+  h2 { font: 600 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .16em; color: var(--ice-2); margin: 0 0 16px; }
+  h3 { font-size: clamp(30px, 4.2vw, 48px); line-height: 1.08; margin: 0 0 22px; letter-spacing: -.025em; font-weight: 680; max-width: 20em; }
+  h3 em { font-style: normal; color: var(--danger); }
   p { margin: 0 0 16px; }
   .muted { color: var(--ice-2); }
-  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 30px; counter-reset: step; }
-  .step { border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; }
+  .big { font-size: 19px; max-width: 40em; }
+
+  /* passing or coming */
+  .bars { margin-top: 40px; position: relative; }
+  .bars .row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr) 92px; gap: 18px; align-items: center;
+               padding: 14px 10px; border-bottom: 1px solid var(--line); border-radius: 8px; transition: background .15s; }
+  .bars .row:hover { background: rgba(232,244,250,.04); }
+  .bars .name { color: var(--ice-2); font-size: 15.5px; }
+  .bars .row.hit .name { color: var(--ice); font-weight: 600; }
+  .bars .track { position: relative; height: 12px; }
+  .bars .fill { position: absolute; left: 0; top: 1px; height: 10px; border-radius: 0 4px 4px 0; background: var(--ice-3);
+                width: 0; transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+  .bars .row.hit .fill { background: var(--danger); box-shadow: 0 0 18px rgba(240,90,90,.45); }
+  .bars .val { font: 15px var(--mono); color: var(--ice); text-align: right; white-space: nowrap; }
+  .bars .val small { display: block; font-size: 11.5px; color: var(--ice-3); letter-spacing: .06em; text-transform: uppercase; }
+  .bars .row.hit .val small { color: var(--ice); }
+  .bars .thr { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 1px dashed var(--ice-2); pointer-events: none; }
+  .bars .thr span { position: absolute; top: -22px; left: 6px; font: 11.5px var(--mono); color: var(--ice-2); white-space: nowrap; }
+  .bars .axis { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr) 92px; gap: 18px; padding: 10px 10px 0;
+                font: 11.5px var(--mono); color: var(--ice-3); }
+  .bars .axis div:nth-child(2) { display: flex; justify-content: space-between; }
+  details.table { margin-top: 22px; color: var(--ice-2); font-size: 15px; }
+  details.table summary { cursor: pointer; color: var(--ice-2); }
+  .punch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 36px; }
+  .punch div { border: 1px solid var(--line); border-radius: 14px; padding: 20px; color: var(--ice-2); font-size: 15.5px; }
+  .punch b { display: block; color: var(--ice); font-size: 17px; margin-bottom: 6px; }
+
+  .bars .row.best .name { color: var(--ice); font-weight: 600; }
+  .bars .row.best .fill { background: var(--ice); box-shadow: 0 0 18px rgba(232,244,250,.25); }
+  .bars .row.best .val small { color: var(--ice); }
+  .bars .row.ref .fill { background: var(--ice-2); }
+
+  /* the research */
+  #research { background: radial-gradient(ellipse at 80% 0%, rgba(167,139,250,.07), transparent 55%); }
+  .paper { display: inline-flex; gap: 10px; align-items: center; font: 12.5px var(--mono); color: var(--ice-2);
+           border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; margin-bottom: 22px; text-decoration: none; }
+  .paper:hover { border-color: var(--ice-3); color: var(--ice); }
+  .paper b { color: var(--ice); font-weight: 600; white-space: nowrap; }
+  @media (max-width: 560px) { .paper { border-radius: 14px; display: inline-block; line-height: 1.6; } }
+  .method { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; margin-top: 36px; }
+  .replay { margin: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #0f1115; }
+  .replay img { display: block; width: 100%; height: auto; }
+  .replay figcaption { border-top: 1px solid var(--line); padding: 12px 16px; color: var(--ice-2); font-size: 14px; }
+  dl.setup { margin: 0; }
+  dl.setup dt { font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ice-3); margin: 0 0 4px; }
+  dl.setup dd { margin: 0 0 18px; color: var(--ice-2); }
+  dl.setup dd b { color: var(--ice); font-weight: 600; }
+  .findings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 40px; }
+  .finding { border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; }
+  .finding small { display: block; font: 600 11.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
+  .finding.yes small { color: var(--up); } .finding.no small { color: var(--ice-3); }
+  .finding b { display: block; font-size: 17px; line-height: 1.35; margin-bottom: 8px; }
+  .finding span { color: var(--ice-2); font-size: 14.5px; }
+  .models { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .model { border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .model .who { color: var(--ice-2); font-size: 15px; flex: 1 1 14em; }
+  .model .who b { color: var(--ice); display: block; }
+  .model .nums { font: 600 26px var(--mono); letter-spacing: -.02em; white-space: nowrap; }
+  .model .nums s { text-decoration: none; color: var(--ice-3); }
+  .model .nums i { font-style: normal; color: var(--ice-3); font-size: 18px; margin: 0 6px; }
+  .open { margin-top: 36px; border-left: 2px solid var(--down); padding: 4px 0 4px 18px; color: var(--ice-2); max-width: 46em; }
+  .open b { color: var(--ice); }
+
+  /* the reflex does not wait */
+  .timeline { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 44px; }
+  .timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 2px;
+                      background: linear-gradient(90deg, var(--danger), var(--amber) 50%, var(--ice-3)); opacity: .7; }
+  .tick { position: relative; padding-top: 44px; }
+  .tick::before { content: ""; position: absolute; top: 7px; left: 0; width: 18px; height: 18px; border-radius: 50%;
+                  background: var(--bg); border: 2px solid var(--ice-2); }
+  .tick.red::before { border-color: var(--danger); background: var(--danger); box-shadow: 0 0 16px var(--danger); }
+  .tick.amber::before { border-color: var(--amber); }
+  .tick time { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; display: block; margin-bottom: 8px; }
+  .tick.red time { color: var(--danger); }
+  .tick b { display: block; margin-bottom: 6px; }
+  .tick span { color: var(--ice-2); font-size: 15.5px; }
+  pre.json { font: 13px/1.75 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto;
+             margin: 40px 0 0; background: var(--panel); color: var(--ice-2); }
+  pre.json .k { color: var(--ice); } pre.json .r { color: var(--danger); } pre.json .g { color: var(--up); }
+
+  /* screenshots */
+  .tabs { display: flex; gap: 8px; margin: 34px 0 18px; }
+  .tabs input { position: absolute; opacity: 0; pointer-events: none; }
+  .tabs label { cursor: pointer; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); font: 600 13px var(--mono);
+                color: var(--ice-2); letter-spacing: .04em; }
+  #t-danger:checked ~ .tabs label[for=t-danger] { background: var(--danger); border-color: var(--danger); color: #fff; }
+  #t-passage:checked ~ .tabs label[for=t-passage] { background: var(--passage); border-color: var(--passage); color: #fff; }
+  .shotset > input { position: absolute; opacity: 0; pointer-events: none; }
+  .shotset input:focus-visible ~ .tabs label { outline: 1px dashed var(--ice-3); outline-offset: 2px; }
+  .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #000; display: none;
+                  box-shadow: 0 40px 120px rgba(232,244,250,.04); }
+  #t-danger:checked ~ .shots .f-danger, #t-passage:checked ~ .shots .f-passage { display: block; }
+  .shots img { display: block; width: 100%; height: auto; }
+  .shots figcaption { border-top: 1px solid var(--line); padding: 14px 18px; color: var(--ice-2); font-size: 14.5px; }
+  .shots figcaption b { color: var(--ice); font-weight: 600; }
+
+  /* the rest */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 36px; counter-reset: step; }
+  .step { border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; transition: border-color .2s, transform .2s; }
+  .step:hover { border-color: var(--ice-3); transform: translateY(-2px); }
   .step::before { counter-increment: step; content: "0" counter(step); display: block; font: 12px var(--mono); color: var(--ice-3); margin-bottom: 10px; }
   .step b { display: block; margin-bottom: 6px; }
   .step span { color: var(--ice-2); font-size: 15px; line-height: 1.5; }
-  .audiences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 30px; }
-  .aud { border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px; }
+  .audiences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 36px; }
+  .aud { border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px; transition: border-color .2s; }
+  .aud:hover { border-color: var(--ice-3); }
   .aud b { display: block; font-size: 18px; margin-bottom: 8px; }
   .aud span { color: var(--ice-2); font-size: 15.5px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
   ul.plain { list-style: none; padding: 0; margin: 0; }
   ul.plain li { padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ice-2); }
   ul.plain li b { color: var(--ice); font-weight: 600; }
-  pre.code { font: 14px/1.7 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto; margin: 22px 0 0; }
+  pre.code { font: 14px/1.7 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto;
+             margin: 22px 0 0; background: var(--panel); }
   pre.code .c { color: var(--ice-3); }
   .refs li { font-size: 15.5px; }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line);
-           border-radius: 14px; overflow: hidden; margin-top: 30px; }
-  .stat { background: var(--bg); padding: 22px 20px; }
-  .stat b { display: block; font-size: clamp(26px, 3.2vw, 36px); line-height: 1.1; letter-spacing: -.02em; font-weight: 650; }
+           border-radius: 14px; overflow: hidden; margin-top: 36px; }
+  .stat { background: var(--bg); padding: 24px 20px; }
+  .stat b { display: block; font: 650 clamp(26px, 3.4vw, 40px)/1.1 var(--mono); letter-spacing: -.03em; }
   .stat span { color: var(--ice-2); font-size: 14.5px; }
-  .circuit { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 30px; }
+  .circuit { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 36px; }
   .node { border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px; position: relative; }
   .node:not(:last-child)::after { content: "→"; position: absolute; right: -9px; top: 50%; transform: translateY(-50%);
                                   color: var(--ice-3); font-size: 14px; background: var(--bg); line-height: 1; }
+  .node:last-child { border-color: rgba(240,90,90,.5); }
   .node small { display: block; font: 11.5px var(--mono); color: var(--ice-3); margin-bottom: 8px; letter-spacing: .04em; }
   .node b { display: block; margin-bottom: 6px; }
   .node span { color: var(--ice-2); font-size: 14px; line-height: 1.5; display: block; }
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin-top: 10px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; margin-top: 10px; }
   .figure { border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
-  .figure svg { display: block; width: 100%; max-width: 320px; margin: 0 auto; color: var(--ice); }
+  .figure svg { display: block; width: 100%; max-width: 320px; margin: 0 auto; }
   .figure p { color: var(--ice-3); font-size: 13.5px; text-align: center; margin: 12px 0 0; }
   #signals .split { grid-template-columns: .8fr 1.2fr; }
-  .eq { font: 13px/1.8 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto; margin: 0; }
+  .eq { font: 13px/1.8 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto; margin: 0;
+        background: var(--panel); }
   .eq .c { color: var(--ice-3); }
-  table.data { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 15.5px; }
+  table.data { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 15.5px; }
   table.data th, table.data td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   table.data th { color: var(--ice-2); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
   table.data td.num { font-family: var(--mono); white-space: nowrap; }
@@ -95,19 +254,28 @@
   dl.glossary dt, dl.glossary dd { padding: 12px 0; border-bottom: 1px solid var(--line); margin: 0; }
   dl.glossary dt { font-weight: 600; }
   dl.glossary dd { color: var(--ice-2); }
-  .shots { display: grid; grid-template-columns: 1fr; gap: 26px; margin-top: 30px; }
-  .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #000; }
-  .shots img { display: block; width: 100%; height: auto; }
-  .shots figcaption { border-top: 1px solid var(--line); padding: 14px 18px; color: var(--ice-2); font-size: 14.5px; }
-  .shots figcaption b { color: var(--ice); font-weight: 600; }
+  .final { text-align: center; padding: 120px 0; }
+  .final h3 { margin: 0 auto 18px; }
+  .final .cta { justify-content: center; margin-top: 28px; }
   footer { border-top: 1px solid var(--line); padding: 36px 0 56px; display: flex; align-items: center; gap: 12px; color: var(--ice-2); font-size: 14px; flex-wrap: wrap; }
   footer .mark { width: 22px; height: 22px; color: var(--ice); }
   footer .right { margin-left: auto; }
-  header.hero > *, .two > *, .steps > *, .audiences > * { min-width: 0; }   /* wide code blocks scroll, not the page */
+
+  /* reveal on scroll, only when scripts run */
+  .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+  .js .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .js .reveal { opacity: 1; transform: none; transition: none; }
+    .kicker .dot { animation: none; }
+    .bars .fill { transition: none; }
+  }
+
+  header.hero > *, .two > *, .steps > *, .audiences > *, .split > * { min-width: 0; }   /* wide code blocks scroll, not the page */
   @media (max-width: 900px) {
-    header.hero { grid-template-columns: 1fr; padding-top: 24px; }
+    header.hero { grid-template-columns: 1fr; padding-top: 28px; gap: 40px; }
     .steps { grid-template-columns: 1fr 1fr; }
-    .audiences { grid-template-columns: 1fr 1fr; }
+    .audiences, .punch { grid-template-columns: 1fr 1fr; }
     .stats { grid-template-columns: 1fr 1fr; }
     .circuit { grid-template-columns: 1fr 1fr; }
     .node:not(:last-child)::after { display: none; }
@@ -115,118 +283,263 @@
     dl.glossary { grid-template-columns: 1fr; }
     dl.glossary dt { border-bottom: 0; padding-bottom: 0; }
     .two { grid-template-columns: 1fr; gap: 10px; }
+    .method { grid-template-columns: 1fr; }
+    .findings { grid-template-columns: 1fr 1fr; }
+    .models { grid-template-columns: 1fr; }
+    .timeline { grid-template-columns: 1fr; gap: 6px; }
+    .timeline::before { left: 8px; right: auto; top: 0; bottom: 0; width: 2px; height: auto;
+                        background: linear-gradient(180deg, var(--danger), var(--amber) 50%, var(--ice-3)); }
+    .tick { padding: 0 0 22px 40px; }
+    .tick::before { top: 4px; }
   }
   @media (max-width: 560px) {
     body { font-size: 16px; }
     .wrap { padding: 0 16px; }
-    nav .links { display: none; }
-    .steps, .audiences { grid-template-columns: 1fr; }
-    .terminal pre { font-size: 9.5px; }
-    section { padding: 52px 0; }
+    nav .links a:not(.gh) { display: none; }
+    .steps, .audiences, .punch, .findings { grid-template-columns: 1fr; }
+    section { padding: 64px 0; }
+    .bars .row, .bars .axis { grid-template-columns: 1fr 74px; gap: 6px 12px; }
+    .bars .name { grid-column: 1 / -1; }
+    .bars .axis div:first-child { display: none; }
+    .facts { gap: 20px; }
   }
 </style>
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
-<div class="wrap">
+<div class="navbar"><div class="wrap">
   <nav>
     <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#pandora"/></svg>
     <span class="lab">Pandora Lab</span>
-    <div class="links"><a href="#how">How it works</a><a href="#numbers">Science</a><a href="#who">Who it's for</a><a href="#start">Get started</a><a href="https://github.com/benmaster82/facet-fly">GitHub</a></div>
+    <div class="links"><a href="#coming">Passing or coming</a><a href="#research">Research</a><a href="#how">How it works</a><a href="#numbers">Science</a><a href="#start">Get started</a><a class="gh" href="https://github.com/benmaster82/facet-fly">GitHub</a></div>
   </nav>
+</div></div>
 
+<div class="wrap">
   <header class="hero">
     <div>
-      <h1>facet</h1>
-      <p class="tagline">A fly's eye, live, in your terminal.</p>
-      <p class="lead">facet shows your webcam through the eye of a fruit fly. A model of its visual system, wired
-        from the connectome, watches in real time. When something moves or is about to hit, the fly raises the
-        alarm, and a small AI running on your own computer says what it was.</p>
+      <div class="kicker"><span class="dot"></span>facet · open research · runs offline</div>
+      <h1>See your room through <span class="grad">a fly's eye.</span></h1>
+      <p class="lead">facet runs a model of the fruit fly's visual system, <b>wired neuron by neuron from its
+        connectome</b>, on your webcam, live, in the terminal. Wave a hand and its motion detectors follow you.
+        Bring something close, fast, and <b>the neuron a real fly uses to escape a swatter fires</b>. Then a small AI
+        on your own computer says what it was.</p>
       <div class="cta">
         <a class="btn solid" href="#start">Get started</a>
         <a class="btn" href="https://github.com/benmaster82/facet-fly">View on GitHub</a>
       </div>
+      <div class="facts">
+        <div><b>45,669</b>neurons</div>
+        <div><b>1.5 M</b>connections</div>
+        <div><b>0 cloud</b>all on one laptop</div>
+      </div>
     </div>
-    <div class="terminal" aria-label="facet in a terminal">
-      <div class="bar"><i></i><i></i><i></i></div>
-      <svg class="eye" viewBox="0 0 156 156" role="img" aria-label="The fly eye: 721 columns, a looming edge lighting a ring of them and three LPLC2 cells"><g fill="currentColor" stroke="none"><circle cx="78.0" cy="5.4" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="7.8" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="10.3" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="12.7" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="15.1" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="17.5" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="19.9" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="22.4" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="7.8" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="10.3" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="12.7" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="15.1" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="17.5" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="19.9" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="22.4" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="10.3" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="12.7" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="15.1" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="17.5" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="19.9" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="22.4" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="49.0" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="12.7" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="15.1" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="17.5" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="19.9" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="22.4" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="49.0" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="53.8" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="56.2" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="15.1" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="17.5" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="19.9" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="22.4" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="49.0" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="53.8" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="56.2" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="58.6" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="61.1" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="17.5" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="19.9" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="22.4" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="49.0" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="53.8" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="56.2" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="58.6" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="61.1" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="63.5" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="19.9" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="22.4" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="49.0" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="53.8" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="56.2" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="58.6" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="61.1" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="63.5" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="68.3" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="22.4" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="32.0" r="1.75" fill-opacity="0.17"/><circle cx="68.3" cy="34.5" r="1.75" fill-opacity="0.19"/><circle cx="73.2" cy="36.9" r="1.75" fill-opacity="0.21"/><circle cx="78.0" cy="39.3" r="1.75" fill-opacity="0.21"/><circle cx="82.8" cy="41.7" r="1.75" fill-opacity="0.19"/><circle cx="87.7" cy="44.1" r="1.75" fill-opacity="0.17"/><circle cx="92.5" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="49.0" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="53.8" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="56.2" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="58.6" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="61.1" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="63.5" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="68.3" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="73.2" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="75.6" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="24.8" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="32.0" r="1.75" fill-opacity="0.17"/><circle cx="58.6" cy="34.5" r="1.75" fill-opacity="0.21"/><circle cx="63.5" cy="36.9" r="1.75" fill-opacity="0.30"/><circle cx="68.3" cy="39.3" r="1.75" fill-opacity="0.40"/><circle cx="73.2" cy="41.7" r="1.75" fill-opacity="0.43"/><circle cx="78.0" cy="44.1" r="1.75" fill-opacity="0.40"/><circle cx="82.8" cy="46.5" r="1.75" fill-opacity="0.30"/><circle cx="87.7" cy="49.0" r="1.75" fill-opacity="0.21"/><circle cx="92.5" cy="51.4" r="1.75" fill-opacity="0.17"/><circle cx="97.4" cy="53.8" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="56.2" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="58.6" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="61.1" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="63.5" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="68.3" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="73.2" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="75.6" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="78.0" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="80.4" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="27.2" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="34.5" r="1.75" fill-opacity="0.18"/><circle cx="53.8" cy="36.9" r="1.75" fill-opacity="0.28"/><circle cx="58.6" cy="39.3" r="1.75" fill-opacity="0.49"/><circle cx="63.5" cy="41.7" r="1.75" fill-opacity="0.71"/><circle cx="68.3" cy="44.1" r="1.75" fill-opacity="0.83"/><circle cx="73.2" cy="46.5" r="1.75" fill-opacity="0.84"/><circle cx="78.0" cy="49.0" r="1.75" fill-opacity="0.75"/><circle cx="82.8" cy="51.4" r="1.75" fill-opacity="0.54"/><circle cx="87.7" cy="53.8" r="1.75" fill-opacity="0.31"/><circle cx="92.5" cy="56.2" r="1.75" fill-opacity="0.19"/><circle cx="97.4" cy="58.6" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="61.1" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="63.5" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="68.3" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="73.2" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="75.6" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="78.0" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="80.4" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="82.8" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="29.6" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="36.9" r="1.75" fill-opacity="0.19"/><circle cx="49.0" cy="39.3" r="1.75" fill-opacity="0.34"/><circle cx="53.8" cy="41.7" r="1.75" fill-opacity="0.66"/><circle cx="58.6" cy="44.1" r="1.75" fill-opacity="0.94"/><circle cx="63.5" cy="46.5" r="1.75" fill-opacity="1.00"/><circle cx="68.3" cy="49.0" r="1.75" fill-opacity="0.97"/><circle cx="73.2" cy="51.4" r="1.75" fill-opacity="0.99"/><circle cx="78.0" cy="53.8" r="1.75" fill-opacity="0.99"/><circle cx="82.8" cy="56.2" r="1.75" fill-opacity="0.80"/><circle cx="87.7" cy="58.6" r="1.75" fill-opacity="0.45"/><circle cx="92.5" cy="61.1" r="1.75" fill-opacity="0.22"/><circle cx="97.4" cy="63.5" r="1.75" fill-opacity="0.17"/><circle cx="102.2" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="68.3" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="73.2" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="75.6" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="78.0" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="80.4" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="82.8" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="87.7" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="32.0" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="39.3" r="1.75" fill-opacity="0.18"/><circle cx="44.1" cy="41.7" r="1.75" fill-opacity="0.34"/><circle cx="49.0" cy="44.1" r="1.75" fill-opacity="0.74"/><circle cx="53.8" cy="46.5" r="1.75" fill-opacity="1.00"/><circle cx="58.6" cy="49.0" r="1.75" fill-opacity="0.87"/><circle cx="63.5" cy="51.4" r="1.75" fill-opacity="0.66"/><circle cx="68.3" cy="53.8" r="1.75" fill-opacity="0.61"/><circle cx="73.2" cy="56.2" r="1.75" fill-opacity="0.73"/><circle cx="78.0" cy="58.6" r="1.75" fill-opacity="0.95"/><circle cx="82.8" cy="61.1" r="1.75" fill-opacity="0.94"/><circle cx="87.7" cy="63.5" r="1.75" fill-opacity="0.56"/><circle cx="92.5" cy="65.9" r="1.75" fill-opacity="0.25"/><circle cx="97.4" cy="68.3" r="1.75" fill-opacity="0.17"/><circle cx="102.2" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="73.2" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="75.6" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="78.0" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="80.4" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="82.8" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="87.7" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="34.5" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="41.7" r="1.75" fill-opacity="0.17"/><circle cx="39.3" cy="44.1" r="1.75" fill-opacity="0.29"/><circle cx="44.1" cy="46.5" r="1.75" fill-opacity="0.70"/><circle cx="49.0" cy="49.0" r="1.75" fill-opacity="1.00"/><circle cx="53.8" cy="51.4" r="1.75" fill-opacity="0.74"/><circle cx="58.6" cy="53.8" r="1.75" fill-opacity="0.41"/><circle cx="63.5" cy="56.2" r="1.75" fill-opacity="0.28"/><circle cx="68.3" cy="58.6" r="1.75" fill-opacity="0.29"/><circle cx="73.2" cy="61.1" r="1.75" fill-opacity="0.46"/><circle cx="78.0" cy="63.5" r="1.75" fill-opacity="0.82"/><circle cx="82.8" cy="65.9" r="1.75" fill-opacity="0.99"/><circle cx="87.7" cy="68.3" r="1.75" fill-opacity="0.59"/><circle cx="92.5" cy="70.7" r="1.75" fill-opacity="0.24"/><circle cx="97.4" cy="73.2" r="1.75" fill-opacity="0.17"/><circle cx="102.2" cy="75.6" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="78.0" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="80.4" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="82.8" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="87.7" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="36.9" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="46.5" r="1.75" fill-opacity="0.22"/><circle cx="39.3" cy="49.0" r="1.75" fill-opacity="0.55"/><circle cx="44.1" cy="51.4" r="1.75" fill-opacity="0.98"/><circle cx="49.0" cy="53.8" r="1.75" fill-opacity="0.76"/><circle cx="53.8" cy="56.2" r="1.75" fill-opacity="0.34"/><circle cx="58.6" cy="58.6" r="1.75" fill-opacity="0.19"/><circle cx="63.5" cy="61.1" r="1.75" fill-opacity="0.17"/><circle cx="68.3" cy="63.5" r="1.75" fill-opacity="0.19"/><circle cx="73.2" cy="65.9" r="1.75" fill-opacity="0.34"/><circle cx="78.0" cy="68.3" r="1.75" fill-opacity="0.77"/><circle cx="82.8" cy="70.7" r="1.75" fill-opacity="0.98"/><circle cx="87.7" cy="73.2" r="1.75" fill-opacity="0.55"/><circle cx="92.5" cy="75.6" r="1.75" fill-opacity="0.22"/><circle cx="97.4" cy="78.0" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="80.4" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="82.8" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="87.7" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="39.3" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="49.0" r="1.75" fill-opacity="0.18"/><circle cx="34.5" cy="51.4" r="1.75" fill-opacity="0.35"/><circle cx="39.3" cy="53.8" r="1.75" fill-opacity="0.85"/><circle cx="44.1" cy="56.2" r="1.75" fill-opacity="0.92"/><circle cx="49.0" cy="58.6" r="1.75" fill-opacity="0.42"/><circle cx="53.8" cy="61.1" r="1.75" fill-opacity="0.19"/><circle cx="58.6" cy="63.5" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="68.3" r="1.75" fill-opacity="0.18"/><circle cx="73.2" cy="70.7" r="1.75" fill-opacity="0.35"/><circle cx="78.0" cy="73.2" r="1.75" fill-opacity="0.83"/><circle cx="82.8" cy="75.6" r="1.75" fill-opacity="0.93"/><circle cx="87.7" cy="78.0" r="1.75" fill-opacity="0.43"/><circle cx="92.5" cy="80.4" r="1.75" fill-opacity="0.19"/><circle cx="97.4" cy="82.8" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="87.7" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="41.7" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="44.1" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="49.0" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="53.8" r="1.75" fill-opacity="0.22"/><circle cx="34.5" cy="56.2" r="1.75" fill-opacity="0.55"/><circle cx="39.3" cy="58.6" r="1.75" fill-opacity="0.99"/><circle cx="44.1" cy="61.1" r="1.75" fill-opacity="0.70"/><circle cx="49.0" cy="63.5" r="1.75" fill-opacity="0.27"/><circle cx="53.8" cy="65.9" r="1.75" fill-opacity="0.17"/><circle cx="58.6" cy="68.3" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="73.2" r="1.75" fill-opacity="0.20"/><circle cx="73.2" cy="75.6" r="1.75" fill-opacity="0.49"/><circle cx="78.0" cy="78.0" r="1.75" fill-opacity="0.97"/><circle cx="82.8" cy="80.4" r="1.75" fill-opacity="0.77"/><circle cx="87.7" cy="82.8" r="1.75" fill-opacity="0.30"/><circle cx="92.5" cy="85.3" r="1.75" fill-opacity="0.17"/><circle cx="97.4" cy="87.7" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="150.6" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="46.5" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="49.0" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="53.8" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="56.2" r="1.75" fill-opacity="0.17"/><circle cx="29.6" cy="58.6" r="1.75" fill-opacity="0.28"/><circle cx="34.5" cy="61.1" r="1.75" fill-opacity="0.72"/><circle cx="39.3" cy="63.5" r="1.75" fill-opacity="0.99"/><circle cx="44.1" cy="65.9" r="1.75" fill-opacity="0.56"/><circle cx="49.0" cy="68.3" r="1.75" fill-opacity="0.23"/><circle cx="53.8" cy="70.7" r="1.75" fill-opacity="0.17"/><circle cx="58.6" cy="73.2" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="75.6" r="1.75" fill-opacity="0.18"/><circle cx="68.3" cy="78.0" r="1.75" fill-opacity="0.32"/><circle cx="73.2" cy="80.4" r="1.75" fill-opacity="0.78"/><circle cx="78.0" cy="82.8" r="1.75" fill-opacity="0.97"/><circle cx="82.8" cy="85.3" r="1.75" fill-opacity="0.50"/><circle cx="87.7" cy="87.7" r="1.75" fill-opacity="0.21"/><circle cx="92.5" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="145.7" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="51.4" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="53.8" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="56.2" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="58.6" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="61.1" r="1.75" fill-opacity="0.18"/><circle cx="29.6" cy="63.5" r="1.75" fill-opacity="0.34"/><circle cx="34.5" cy="65.9" r="1.75" fill-opacity="0.80"/><circle cx="39.3" cy="68.3" r="1.75" fill-opacity="0.97"/><circle cx="44.1" cy="70.7" r="1.75" fill-opacity="0.57"/><circle cx="49.0" cy="73.2" r="1.75" fill-opacity="0.28"/><circle cx="53.8" cy="75.6" r="1.75" fill-opacity="0.20"/><circle cx="58.6" cy="78.0" r="1.75" fill-opacity="0.21"/><circle cx="63.5" cy="80.4" r="1.75" fill-opacity="0.31"/><circle cx="68.3" cy="82.8" r="1.75" fill-opacity="0.67"/><circle cx="73.2" cy="85.3" r="1.75" fill-opacity="1.00"/><circle cx="78.0" cy="87.7" r="1.75" fill-opacity="0.70"/><circle cx="82.8" cy="90.1" r="1.75" fill-opacity="0.28"/><circle cx="87.7" cy="92.5" r="1.75" fill-opacity="0.17"/><circle cx="92.5" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="140.9" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="56.2" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="58.6" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="61.1" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="63.5" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="65.9" r="1.75" fill-opacity="0.18"/><circle cx="29.6" cy="68.3" r="1.75" fill-opacity="0.36"/><circle cx="34.5" cy="70.7" r="1.75" fill-opacity="0.80"/><circle cx="39.3" cy="73.2" r="1.75" fill-opacity="0.99"/><circle cx="44.1" cy="75.6" r="1.75" fill-opacity="0.72"/><circle cx="49.0" cy="78.0" r="1.75" fill-opacity="0.46"/><circle cx="53.8" cy="80.4" r="1.75" fill-opacity="0.38"/><circle cx="58.6" cy="82.8" r="1.75" fill-opacity="0.46"/><circle cx="63.5" cy="85.3" r="1.75" fill-opacity="0.73"/><circle cx="68.3" cy="87.7" r="1.75" fill-opacity="0.99"/><circle cx="73.2" cy="90.1" r="1.75" fill-opacity="0.79"/><circle cx="78.0" cy="92.5" r="1.75" fill-opacity="0.36"/><circle cx="82.8" cy="94.9" r="1.75" fill-opacity="0.18"/><circle cx="87.7" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="136.1" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="61.1" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="63.5" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="68.3" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="70.7" r="1.75" fill-opacity="0.18"/><circle cx="29.6" cy="73.2" r="1.75" fill-opacity="0.33"/><circle cx="34.5" cy="75.6" r="1.75" fill-opacity="0.70"/><circle cx="39.3" cy="78.0" r="1.75" fill-opacity="0.98"/><circle cx="44.1" cy="80.4" r="1.75" fill-opacity="0.94"/><circle cx="49.0" cy="82.8" r="1.75" fill-opacity="0.81"/><circle cx="53.8" cy="85.3" r="1.75" fill-opacity="0.80"/><circle cx="58.6" cy="87.7" r="1.75" fill-opacity="0.92"/><circle cx="63.5" cy="90.1" r="1.75" fill-opacity="1.00"/><circle cx="68.3" cy="92.5" r="1.75" fill-opacity="0.78"/><circle cx="73.2" cy="94.9" r="1.75" fill-opacity="0.39"/><circle cx="78.0" cy="97.4" r="1.75" fill-opacity="0.20"/><circle cx="82.8" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="131.2" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="65.9" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="68.3" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="73.2" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="75.6" r="1.75" fill-opacity="0.18"/><circle cx="29.6" cy="78.0" r="1.75" fill-opacity="0.27"/><circle cx="34.5" cy="80.4" r="1.75" fill-opacity="0.52"/><circle cx="39.3" cy="82.8" r="1.75" fill-opacity="0.82"/><circle cx="44.1" cy="85.3" r="1.75" fill-opacity="0.96"/><circle cx="49.0" cy="87.7" r="1.75" fill-opacity="0.99"/><circle cx="53.8" cy="90.1" r="1.75" fill-opacity="0.98"/><circle cx="58.6" cy="92.5" r="1.75" fill-opacity="0.90"/><circle cx="63.5" cy="94.9" r="1.75" fill-opacity="0.65"/><circle cx="68.3" cy="97.4" r="1.75" fill-opacity="0.35"/><circle cx="73.2" cy="99.8" r="1.75" fill-opacity="0.20"/><circle cx="78.0" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="126.4" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="70.7" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="73.2" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="75.6" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="78.0" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="80.4" r="1.75" fill-opacity="0.17"/><circle cx="29.6" cy="82.8" r="1.75" fill-opacity="0.21"/><circle cx="34.5" cy="85.3" r="1.75" fill-opacity="0.33"/><circle cx="39.3" cy="87.7" r="1.75" fill-opacity="0.51"/><circle cx="44.1" cy="90.1" r="1.75" fill-opacity="0.64"/><circle cx="49.0" cy="92.5" r="1.75" fill-opacity="0.68"/><circle cx="53.8" cy="94.9" r="1.75" fill-opacity="0.60"/><circle cx="58.6" cy="97.4" r="1.75" fill-opacity="0.44"/><circle cx="63.5" cy="99.8" r="1.75" fill-opacity="0.27"/><circle cx="68.3" cy="102.2" r="1.75" fill-opacity="0.18"/><circle cx="73.2" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="121.5" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="75.6" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="78.0" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="80.4" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="82.8" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="87.7" r="1.75" fill-opacity="0.17"/><circle cx="34.5" cy="90.1" r="1.75" fill-opacity="0.21"/><circle cx="39.3" cy="92.5" r="1.75" fill-opacity="0.27"/><circle cx="44.1" cy="94.9" r="1.75" fill-opacity="0.31"/><circle cx="49.0" cy="97.4" r="1.75" fill-opacity="0.30"/><circle cx="53.8" cy="99.8" r="1.75" fill-opacity="0.25"/><circle cx="58.6" cy="102.2" r="1.75" fill-opacity="0.20"/><circle cx="63.5" cy="104.6" r="1.75" fill-opacity="0.17"/><circle cx="68.3" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="116.7" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="80.4" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="82.8" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="87.7" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="94.9" r="1.75" fill-opacity="0.17"/><circle cx="39.3" cy="97.4" r="1.75" fill-opacity="0.18"/><circle cx="44.1" cy="99.8" r="1.75" fill-opacity="0.18"/><circle cx="49.0" cy="102.2" r="1.75" fill-opacity="0.18"/><circle cx="53.8" cy="104.6" r="1.75" fill-opacity="0.17"/><circle cx="58.6" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="111.9" cy="133.6" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="85.3" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="87.7" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="133.6" r="1.75" fill-opacity="0.16"/><circle cx="107.0" cy="136.1" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="90.1" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="92.5" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="133.6" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="136.1" r="1.75" fill-opacity="0.16"/><circle cx="102.2" cy="138.5" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="94.9" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="97.4" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="133.6" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="136.1" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="138.5" r="1.75" fill-opacity="0.16"/><circle cx="97.4" cy="140.9" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="99.8" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="102.2" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="133.6" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="136.1" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="138.5" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="140.9" r="1.75" fill-opacity="0.16"/><circle cx="92.5" cy="143.3" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="104.6" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="107.0" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="133.6" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="136.1" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="138.5" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="140.9" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="143.3" r="1.75" fill-opacity="0.16"/><circle cx="87.7" cy="145.7" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="109.5" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="111.9" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="133.6" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="136.1" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="138.5" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="140.9" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="143.3" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="145.7" r="1.75" fill-opacity="0.16"/><circle cx="82.8" cy="148.2" r="1.75" fill-opacity="0.16"/><circle cx="5.4" cy="114.3" r="1.75" fill-opacity="0.16"/><circle cx="10.3" cy="116.7" r="1.75" fill-opacity="0.16"/><circle cx="15.1" cy="119.1" r="1.75" fill-opacity="0.16"/><circle cx="19.9" cy="121.5" r="1.75" fill-opacity="0.16"/><circle cx="24.8" cy="124.0" r="1.75" fill-opacity="0.16"/><circle cx="29.6" cy="126.4" r="1.75" fill-opacity="0.16"/><circle cx="34.5" cy="128.8" r="1.75" fill-opacity="0.16"/><circle cx="39.3" cy="131.2" r="1.75" fill-opacity="0.16"/><circle cx="44.1" cy="133.6" r="1.75" fill-opacity="0.16"/><circle cx="49.0" cy="136.1" r="1.75" fill-opacity="0.16"/><circle cx="53.8" cy="138.5" r="1.75" fill-opacity="0.16"/><circle cx="58.6" cy="140.9" r="1.75" fill-opacity="0.16"/><circle cx="63.5" cy="143.3" r="1.75" fill-opacity="0.16"/><circle cx="68.3" cy="145.7" r="1.75" fill-opacity="0.16"/><circle cx="73.2" cy="148.2" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="150.6" r="1.75" fill-opacity="0.16"/><circle cx="78.0" cy="34.5" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="92.5" cy="41.7" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="107.0" cy="49.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="121.5" cy="56.2" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="63.5" cy="41.7" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="78.0" cy="49.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="92.5" cy="56.2" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="107.0" cy="63.5" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="121.5" cy="70.7" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="49.0" cy="49.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="63.5" cy="56.2" r="3.8" fill="none" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.95"/><circle cx="78.0" cy="63.5" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="92.5" cy="70.7" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="107.0" cy="78.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="121.5" cy="85.3" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="34.5" cy="56.2" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="49.0" cy="63.5" r="3.8" fill="none" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.95"/><circle cx="63.5" cy="70.7" r="3.8" fill="none" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.95"/><circle cx="78.0" cy="78.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="92.5" cy="85.3" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="107.0" cy="92.5" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="121.5" cy="99.8" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="34.5" cy="70.7" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="49.0" cy="78.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="63.5" cy="85.3" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="78.0" cy="92.5" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="92.5" cy="99.8" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="107.0" cy="107.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="34.5" cy="85.3" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="49.0" cy="92.5" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="63.5" cy="99.8" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="78.0" cy="107.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="92.5" cy="114.3" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="34.5" cy="99.8" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="49.0" cy="107.0" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="63.5" cy="114.3" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="78.0" cy="121.5" r="3.8" fill="none" stroke="currentColor" stroke-width="0.45" stroke-opacity="0.28"/><circle cx="63.5" cy="70.7" r="30" fill="none" stroke="currentColor" stroke-width="0.6" stroke-dasharray="2 2.5" stroke-opacity="0.45"/></g></svg>
-      <div class="under">→ ↑ ← ↓<br><b>DANGER → hand 86%</b></div>
+    <div>
+      <div class="terminal" aria-label="An illustration of facet's screen: the fly eye reacting to your pointer">
+        <div class="bar"><i></i><i></i><i></i><span>facet · a fly's eye, live</span><span class="fps">721 columns</span></div>
+        <div class="status" id="status" aria-live="polite"><span id="st-main">Watching</span><span class="side" id="st-side"></span></div>
+        <div class="eyebox" id="eyebox">
+          <img src="screen-danger.png" alt="facet in a terminal: a hand coming at the camera and a DANGER alarm">
+          <canvas id="eye" aria-hidden="true"></canvas>
+        </div>
+        <div class="legend"><span class="r">→ right</span><span class="u">↑ up</span><span class="lf">← left</span><span class="d">↓ down</span></div>
+        <div class="hud">
+          <span>Motion</span><div class="meter m"><i id="m-motion"></i><u style="left:33.3%"></u></div><output id="o-motion">0.000</output>
+          <span>Looming</span><div class="meter l"><i id="m-loom"></i></div><output id="o-loom">0 / 37</output>
+          <span>Giant Fiber</span><div class="meter g" id="g-meter"><i id="m-gf"></i><u style="left:50%"></u></div><output id="o-gf">0.00</output>
+        </div>
+      </div>
+      <p class="hint">Move across the eye · press to bring something closer. An illustration in your browser, not the model.</p>
     </div>
   </header>
 </div>
 
-<section id="what">
-  <div class="wrap two">
-    <div>
-      <h2>What it is</h2>
-      <h3>See the world the way a fly does, and watch its neurons decide.</h3>
+<section id="coming">
+  <div class="wrap">
+    <h2 class="reveal">Passing or coming?</h2>
+    <h3 class="reveal">Same object. Same speed. <em>Only the approach</em> makes the escape neuron fire.</h3>
+    <p class="muted big reveal">We moved a dark phone in front of the webcam in five ways and recorded the Giant
+      Fiber, the fly's escape neuron, in each. A pixel-difference detector sees roughly the same thing every time:
+      pixels changing. The fly tells them apart.</p>
+    <div class="bars reveal" data-max="2.4" data-ref="0.8" data-ref-label="alarm 0.8" role="img" aria-label="Giant Fiber peak for five clips: brought close fast 2.26 (danger); fast pass sideways 0.70; normal pass 0.13; nothing moving 0.04; taken away fast 0.03. The alarm threshold is 0.8.">
+      <div class="row hit" title="Giant Fiber peak 2.26, above the 0.8 threshold: danger"><div class="name">Brought close fast, stopping 15 cm from the lens</div><div class="track"><div class="fill" data-v="2.26"></div></div><div class="val">2.26<small>danger</small></div></div>
+      <div class="row" title="Giant Fiber peak 0.70, below 0.8: no alarm"><div class="name">Fast pass sideways, close to the lens, blurred</div><div class="track"><div class="fill" data-v="0.70"></div></div><div class="val">0.70<small>no alarm</small></div></div>
+      <div class="row" title="Giant Fiber peak 0.13: no alarm"><div class="name">Normal pass sideways</div><div class="track"><div class="fill" data-v="0.13"></div></div><div class="val">0.13<small>no alarm</small></div></div>
+      <div class="row" title="Giant Fiber peak 0.04: no alarm"><div class="name">Nothing moving</div><div class="track"><div class="fill" data-v="0.04"></div></div><div class="val">0.04<small>no alarm</small></div></div>
+      <div class="row" title="Giant Fiber peak 0.03: no alarm"><div class="name">Taken away fast from 15 cm</div><div class="track"><div class="fill" data-v="0.03"></div></div><div class="val">0.03<small>no alarm</small></div></div>
+      <div class="axis"><div>Giant Fiber peak</div><div><span>0</span><span>1</span><span>2</span></div><div></div></div>
     </div>
-    <div class="muted">
-      <p>Each of the 721 columns of the fly's compound eye lights up with the direction of the motion it sees.
-        Wave a hand and the motion detectors follow you. Bring a dark object close, fast, and the looming
-        detectors flare and the escape neuron fires: the same neuron a real fly uses to jump away from a
-        swatter.</p>
-      <p>The fly is fast but cannot tell <i>what</i> it saw. So, only when it raises the alarm, it hands a
-        picture to d1, a compact vision model, which names the object from a list you choose. No cloud: everything
-        runs on one laptop.</p>
+    <details class="table reveal">
+      <summary>Show as a table</summary>
+      <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Clip, a dark phone in front of the webcam</th><th>Giant Fiber peak</th><th>Alarm (0.8)</th></tr></thead>
+        <tbody>
+          <tr><td>Brought close fast, stopping 15 cm from the lens</td><td class="num">2.26</td><td>danger</td></tr>
+          <tr><td>Fast pass sideways, close to the lens, blurred</td><td class="num">0.70</td><td class="muted">no</td></tr>
+          <tr><td>Normal pass sideways</td><td class="num">0.13</td><td class="muted">no</td></tr>
+          <tr><td>Nothing moving</td><td class="num">0.04</td><td class="muted">no</td></tr>
+          <tr><td>Taken away fast from 15 cm</td><td class="num">0.03</td><td class="muted">no</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </details>
+    <div class="punch">
+      <div class="reveal"><b>Sideways is not danger.</b>Something sliding past moves outward on one side of the eye only.</div>
+      <div class="reveal"><b>Away is not danger.</b>Something leaving shrinks: its edges move inward.</div>
+      <div class="reveal"><b>Coming is.</b>Something on a collision course grows on every side at once. That is what LPLC2 waits for.</div>
     </div>
   </div>
 </section>
 
-<section id="how">
+<section id="reflex">
   <div class="wrap">
-    <h2>How it works</h2>
-    <h3>From the camera to the escape neuron in about 20 milliseconds per step.</h3>
-    <div class="steps">
-      <div class="step"><b>The eye</b><span>The camera picture is sampled by the fly's 721 ommatidia over its 150° field of view.</span></div>
-      <div class="step"><b>The optic lobe</b><span>FlyVis simulates about 45,000 neurons of 65 types, wired from the connectome, every 20 ms.</span></div>
-      <div class="step"><b>Motion</b><span>T4 and T5 detect moving edges, bright and dark, in four directions. Any movement: <i>passage</i>.</span></div>
-      <div class="step"><b>Looming</b><span>37 LPLC2 cells detect expansion and drive the Giant Fiber, with FlyWire's synapse counts. Something incoming: <i>danger</i>.</span></div>
-      <div class="step"><b>What it was</b><span>d1-2B, served by Pithos on the GPU, looks at the picture and picks a label in about a second.</span></div>
+    <h2 class="reveal">The reflex does not wait</h2>
+    <h3 class="reveal">The fly jumps first. The AI names it after.</h3>
+    <p class="muted big reveal">The fly cannot tell <i>what</i> it saw, and it does not need to. The alarm goes out at
+      once; only then is a picture handed to d1, a compact vision model, which picks a name from a list you choose. The
+      fly keeps watching while d1 works, so a second danger is never lost.</p>
+    <div class="timeline">
+      <div class="tick red reveal"><time>0.14 s</time><b>DANGER</b><span>The Giant Fiber crosses 0.8. facet raises the alarm, 0.14 s after the camera saw the peak.</span></div>
+      <div class="tick amber reveal"><time>+1.13 s</time><b>“hand”, 97%</b><span>d1-2B, served locally by Pithos, has looked at the picture of the peak and answered.</span></div>
+      <div class="tick reveal"><time>always</time><b>Still watching</b><span>The fly never pauses for d1: the next approach gets its own alarm.</span></div>
     </div>
-    <p class="muted" style="margin-top:26px">The screen also shows the science underneath: the eight T4/T5 subtypes
-      (ON and OFF), the flow over the whole eye, where the looming detectors look, and the Giant Fiber's rise time.
-      With <code>--json</code> every alarm and every signal can be recorded or sent to another program.</p>
+<pre class="json reveal"><span class="k">{"event": "reflex"</span>, "id": 11, "kind": <span class="r">"danger"</span>, "signal": 1.004, "delay_s": 0.14, "camera_fps": 23.6, ...}
+<span class="k">{"event": "identified"</span>, "id": 11, "kind": <span class="r">"danger"</span>, "d1": {"label": <span class="g">"hand"</span>, "p": 0.971, ...}, "latency_s": 1.13, ...}</pre>
+    <p class="muted reveal" style="margin-top:14px;font-size:15px">Two real lines from <code>--json</code>, from the hand in the screenshot below.
+      Every alarm gives both, with the same <code>id</code>.</p>
+  </div>
+</section>
+
+<section id="research">
+  <div class="wrap">
+    <h2 class="reveal">The experiment behind it</h2>
+    <a class="paper reveal" href="https://github.com/benmaster82/fly-corridor"><b>fly-corridor</b> · open benchmark · MIT · data and code on GitHub →</a>
+    <h3 class="reveal">Does a fly's reflex help a slow AI avoid collisions? We measured it.</h3>
+    <p class="muted big reveal">Language and vision models take a second or more to decide, and the world does not wait.
+      fly-corridor puts a small simulated drone in a corridor of hanging and thrown balls, lets a slow planner steer it,
+      and measures what a fast, insect-inspired reflex adds. facet is the live version of the same idea.</p>
+    <div class="method">
+      <figure class="replay reveal">
+        <img src="https://raw.githubusercontent.com/benmaster82/fly-corridor/main/docs/replay.gif" width="708" height="560" loading="lazy"
+             alt="The same corridor flown three times: a planner that takes 1 s, the reflex alone, and both together; under each, the drone's fly eye">
+        <figcaption>One corridor, flown three times: a planner that takes 1 s (5 collisions), the trained reflex alone (5),
+          both together (1). One example, not the average.</figcaption>
+      </figure>
+      <dl class="setup reveal">
+        <dt>The body</dt><dd>A small drone flies ahead at 1.2 m/s and can only move sideways. Still balls hang in the way,
+          others are thrown at it at 3 to 6 m/s, and the light changes.</dd>
+        <dt>The slow level</dt><dd>A planner picks a lane, but its answer arrives late: a script with a chosen delay
+          (0.1 to 2.5 s), or <b>real models</b> through Pithos: d1-2B looking at pictures, or LFM3-1.7B told the scene.</dd>
+        <dt>The fast level</dt><dd>The same <b>721-ommatidia eye</b> and T4/T5 motion signals as facet, from FlyVis or from
+          a classic 1950s motion detector, feed a reflex that can take over the body for 0.8 s and jump aside.</dd>
+        <dt>The method</dt><dd>Every condition flies the same corridors, 30 s each. Differences are paired, with 95%
+          bootstrap intervals; thresholds are calibrated on corridors kept apart; every run is in the repository.</dd>
+      </dl>
+    </div>
+
+    <div class="bars reveal" data-max="5" data-ref="3.82" data-ref-label="planner alone 3.82" role="img" style="margin-top:56px"
+         aria-label="Collisions per 30 s run, 60 corridors, scripted planner at 1 s and 2.5 s: planner alone 3.82; connectome with the looming circuit 4.20; classic detector with the looming circuit 3.81; plain motion sensor 3.19; connectome with the circuit and LC4 3.07; classic detector with the circuit and LC4 2.81; connectome with a trained readout 1.53; classic detector with a trained readout 1.41.">
+      <div class="row ref" title="3.82 collisions per run: the reference"><div class="name">Planner alone, no reflex</div><div class="track"><div class="fill" data-v="3.82"></div></div><div class="val">3.82<small>reference</small></div></div>
+      <div class="row" title="+0.38 [+0.17, +0.59] against the planner alone"><div class="name">Connectome + hand-built looming circuit</div><div class="track"><div class="fill" data-v="4.20"></div></div><div class="val">4.20<small>+0.38</small></div></div>
+      <div class="row" title="−0.01 [−0.26, +0.23] against the planner alone"><div class="name">Classic detector + hand-built looming circuit</div><div class="track"><div class="fill" data-v="3.81"></div></div><div class="val">3.81<small>−0.01</small></div></div>
+      <div class="row" title="−0.62 [−1.00, −0.24], with about 16 false jumps a run"><div class="name">Plain motion sensor</div><div class="track"><div class="fill" data-v="3.19"></div></div><div class="val">3.19<small>−0.62</small></div></div>
+      <div class="row" title="−0.75 [−1.10, −0.40] against the planner alone"><div class="name">Connectome + circuit with LC4</div><div class="track"><div class="fill" data-v="3.07"></div></div><div class="val">3.07<small>−0.75</small></div></div>
+      <div class="row" title="−1.01 [−1.37, −0.66] against the planner alone"><div class="name">Classic detector + circuit with LC4</div><div class="track"><div class="fill" data-v="2.81"></div></div><div class="val">2.81<small>−1.01</small></div></div>
+      <div class="row best" title="−2.28 [−2.62, −1.94] against the planner alone"><div class="name">Connectome + trained readout</div><div class="track"><div class="fill" data-v="1.53"></div></div><div class="val">1.53<small>−2.28</small></div></div>
+      <div class="row best" title="−2.41 [−2.73, −2.09] against the planner alone"><div class="name">Classic detector + trained readout</div><div class="track"><div class="fill" data-v="1.41"></div></div><div class="val">1.41<small>−2.41</small></div></div>
+      <div class="axis"><div>Collisions per 30 s run</div><div><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div><div>vs planner</div></div>
+    </div>
+    <p class="muted reveal" style="margin-top:14px;font-size:14.5px">60 new corridors, scripted planner at 1 s and 2.5 s (averaged), the reflex told the
+      planner's map of the balls. Hover a row for its 95% interval. The trained readout is a small network (48 hidden units)
+      reading the same T4/T5 maps, trained on 160 other corridors.</p>
+
+    <div class="findings">
+      <div class="finding yes reveal"><small>Found</small><b>A trained readout cuts a slow planner's collisions by about 60%.</b><span>With a simulated planner and with two real models.</span></div>
+      <div class="finding no reveal"><small>Not found</small><b>The hand-built looming circuit does not help.</b><span>The motion signals carried the warning; the circuit did not get it out in time.</span></div>
+      <div class="finding no reveal"><small>Not found</small><b>No measurable advantage from the connectome</b><span>over a classic motion detector from the 1950s: +0.12 [−0.06, +0.31].</span></div>
+      <div class="finding no reveal"><small>Not shown</small><b>That the planner adds much to such a reflex.</b><span>With the best connectome reflex, flying straight is almost as good.</span></div>
+    </div>
+
+    <div class="models">
+      <div class="model reveal"><div class="who"><b>d1-2B sees, a script plans</b>2.1 s to decide · 10 corridors · −2.6 [−3.5, −1.7]</div><div class="nums"><s>3.9</s><i>→</i>1.3</div></div>
+      <div class="model reveal"><div class="who"><b>LFM3-1.7B plans, told the scene</b>1.2 s to decide · 10 corridors · −2.5 [−3.2, −1.8]</div><div class="nums"><s>4.3</s><i>→</i>1.8</div></div>
+    </div>
+    <p class="muted reveal" style="margin-top:14px;font-size:14.5px">Collisions per run, alone and with the trained reflex, real models on a laptop
+      (GTX 1650 Max-Q). With either model the reflex helped in all ten corridors.</p>
+
+    <p class="open reveal"><b>The open question.</b> facet's live screen still uses the hand-built LPLC2 and Giant Fiber,
+      which the corridor found too slow for a drone. Whether a readout trained on real webcam clips does better outside
+      the simulator has not been tested yet. The corridor is a simulation built for this question, with a drone's body,
+      not a fly's.</p>
+    <div class="cta reveal" style="margin-top:30px">
+      <a class="btn solid" href="https://github.com/benmaster82/fly-corridor">Read the experiment</a>
+      <a class="btn" href="https://github.com/benmaster82/fly-corridor#quick-start">Run it: no GPU, no camera</a>
+    </div>
   </div>
 </section>
 
 <section id="screens">
   <div class="wrap">
-    <h2>In the terminal</h2>
-    <h3>Real screenshots, from a live webcam.</h3>
-    <div class="shots">
-      <figure>
-        <img src="screen-danger.png" width="1580" height="938" loading="lazy"
-             alt="facet in a terminal: a hand coming at the camera, coloured by motion in the fly eye, and a DANGER alarm while d1 is still identifying it">
-        <figcaption><b>Danger.</b> A hand comes at the camera: the Giant Fiber peaks at 1.0, above its 0.8
-          threshold, and DANGER is on at once, while d1 is still looking. A second later it said hand, 97%.</figcaption>
-      </figure>
-      <figure>
-        <img src="screen-passage.png" width="1580" height="938" loading="lazy"
-             alt="facet in a terminal: T4/T5 above their limit and a PASSAGE alarm that d1 calls face">
-        <figcaption><b>Passage.</b> Something crosses the view: T4/T5 rise above their limit, each column
-          coloured by the direction it sees, while LPLC2 and the Giant Fiber stay low. d1 says face.</figcaption>
-      </figure>
+    <h2 class="reveal">In the terminal</h2>
+    <h3 class="reveal">Real screenshots, from a live webcam.</h3>
+    <div class="shotset reveal">
+      <input type="radio" name="shot" id="t-danger" checked>
+      <input type="radio" name="shot" id="t-passage">
+      <div class="tabs"><label for="t-danger">▲ DANGER</label><label for="t-passage">● PASSAGE</label></div>
+      <div class="shots">
+        <figure class="f-danger">
+          <img src="screen-danger.png" width="1580" height="938" loading="lazy"
+               alt="facet in a terminal: a hand coming at the camera, coloured by motion in the fly eye, and a DANGER alarm while d1 is still identifying it">
+          <figcaption><b>Danger.</b> A hand comes at the camera: the Giant Fiber peaks at 1.0, above its 0.8
+            threshold, and DANGER is on at once, while d1 is still looking. A second later it said hand, 97%.</figcaption>
+        </figure>
+        <figure class="f-passage">
+          <img src="screen-passage.png" width="1580" height="938" loading="lazy"
+               alt="facet in a terminal: T4/T5 above their limit and a PASSAGE alarm that d1 calls face">
+          <figcaption><b>Passage.</b> Something crosses the view: T4/T5 rise above their limit, each column
+            coloured by the direction it sees, while LPLC2 and the Giant Fiber stay low. d1 says face.</figcaption>
+        </figure>
+      </div>
     </div>
-    <p class="muted" style="margin-top:22px">facet on a live webcam in a lit room, at 26 to 30 frames a second.
+    <p class="muted reveal" style="margin-top:22px">facet on a live webcam in a lit room, at 26 to 30 frames a second.
       d1's answers are left exactly as it gave them.</p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2 class="reveal">How it works</h2>
+    <h3 class="reveal">From the camera to the escape neuron, 20 milliseconds at a time.</h3>
+    <div class="steps">
+      <div class="step reveal"><b>The eye</b><span>The camera picture is sampled by the fly's 721 ommatidia over its 150° field of view.</span></div>
+      <div class="step reveal"><b>The optic lobe</b><span>FlyVis simulates about 45,000 neurons of 65 types, wired from the connectome, every 20 ms.</span></div>
+      <div class="step reveal"><b>Motion</b><span>T4 and T5 detect moving edges, bright and dark, in four directions. Any movement: <i>passage</i>.</span></div>
+      <div class="step reveal"><b>Looming</b><span>37 LPLC2 cells detect expansion and drive the Giant Fiber, with FlyWire's synapse counts. Something incoming: <i>danger</i>.</span></div>
+      <div class="step reveal"><b>What it was</b><span>d1-2B, served by Pithos on the GPU, looks at the picture and picks a label in about a second.</span></div>
+    </div>
+    <p class="muted reveal" style="margin-top:26px">The fly runs on the CPU, as a sparse matrix: PyTorch is needed only
+      once, to convert the published network. The screen also shows the science underneath: the eight T4/T5 subtypes
+      (ON and OFF), the flow over the whole eye, where the looming detectors look, and the Giant Fiber's rise time.
+      With <code>--json</code> every alarm and every signal can be recorded or sent to another program.</p>
   </div>
 </section>
 
 <section id="numbers">
   <div class="wrap">
-    <h2>The model in numbers</h2>
-    <h3>A whole optic lobe, simulated fifty times a second.</h3>
-    <div class="stats">
-      <div class="stat"><b>721</b><span>columns of the compound eye, one per ommatidium</span></div>
-      <div class="stat"><b>65</b><span>cell types, from photoreceptors to T4 and T5</span></div>
-      <div class="stat"><b>45,669</b><span>neurons simulated at every step</span></div>
-      <div class="stat"><b>1,513,231</b><span>connections, wired from the connectome</span></div>
-      <div class="stat"><b>3,693</b><span>parameters, shared by cells of the same type</span></div>
+    <h2 class="reveal">The model in numbers</h2>
+    <h3 class="reveal">A whole optic lobe, simulated fifty times a second.</h3>
+    <div class="stats reveal">
+      <div class="stat"><b data-count="721">721</b><span>columns of the compound eye, one per ommatidium</span></div>
+      <div class="stat"><b data-count="65">65</b><span>cell types, from photoreceptors to T4 and T5</span></div>
+      <div class="stat"><b data-count="45669">45,669</b><span>neurons simulated at every step</span></div>
+      <div class="stat"><b data-count="1513231">1,513,231</b><span>connections, wired from the connectome</span></div>
+      <div class="stat"><b data-count="3693">3,693</b><span>parameters, shared by cells of the same type</span></div>
       <div class="stat"><b>20 ms</b><span>per simulation step: 50 steps per second of video</span></div>
-      <div class="stat"><b>37</b><span>LPLC2 looming detectors, each looking at 30° of the eye</span></div>
+      <div class="stat"><b data-count="37">37</b><span>LPLC2 looming detectors, each looking at 30° of the eye</span></div>
       <div class="stat"><b>5.17</b><span>synapses per LPLC2 onto the Giant Fiber, in FlyWire v783</span></div>
     </div>
-    <p class="muted" style="margin-top:22px">FlyVis's networks take their wiring from the connectome and learn the
+    <p class="muted reveal" style="margin-top:22px">FlyVis's networks take their wiring from the connectome and learn the
       rest, such as synaptic strengths and time constants, by being trained to compute optic flow. facet uses network
       0 of the 50 published ones: in it all eight T4/T5 subtypes are direction selective and T4 and T5 agree, and it
       is also the best of the 50 on validation.</p>
@@ -235,17 +548,17 @@
 
 <section id="circuit">
   <div class="wrap">
-    <h2>The circuit</h2>
-    <h3>From light to escape, the path a looming shadow takes.</h3>
+    <h2 class="reveal">The circuit</h2>
+    <h3 class="reveal">From light to escape, the path a looming shadow takes.</h3>
     <div class="circuit">
-      <div class="node"><small>RETINA</small><b>R1–R6</b><span>Photoreceptors, one set per ommatidium, sense the light.</span></div>
-      <div class="node"><small>LAMINA</small><b>L1, L2, L3</b><span>Split the signal: L1 mainly into the ON pathway, L2 and L3 mainly into the OFF pathway.</span></div>
-      <div class="node"><small>MEDULLA</small><b>Mi1, Tm3, Mi4, Mi9 · Tm1, Tm2, Tm4, Tm9</b><span>Delay and compare neighbouring points of the image.</span></div>
-      <div class="node"><small>LOBULA PLATE</small><b>T4 (ON) · T5 (OFF)</b><span>The motion detectors: four subtypes each, one per direction.</span></div>
-      <div class="node"><small>LOBULA</small><b>LPLC2</b><span>Respond only to outward motion in all directions: something expanding.</span></div>
-      <div class="node"><small>ESCAPE</small><b>Giant Fiber</b><span>A descending neuron that triggers the fly's fastest take-off.</span></div>
+      <div class="node reveal"><small>RETINA</small><b>R1–R6</b><span>Photoreceptors, one set per ommatidium, sense the light.</span></div>
+      <div class="node reveal"><small>LAMINA</small><b>L1, L2, L3</b><span>Split the signal: L1 mainly into the ON pathway, L2 and L3 mainly into the OFF pathway.</span></div>
+      <div class="node reveal"><small>MEDULLA</small><b>Mi1, Tm3, Mi4, Mi9 · Tm1, Tm2, Tm4, Tm9</b><span>Delay and compare neighbouring points of the image.</span></div>
+      <div class="node reveal"><small>LOBULA PLATE</small><b>T4 (ON) · T5 (OFF)</b><span>The motion detectors: four subtypes each, one per direction.</span></div>
+      <div class="node reveal"><small>LOBULA</small><b>LPLC2</b><span>Respond only to outward motion in all directions: something expanding.</span></div>
+      <div class="node reveal"><small>ESCAPE</small><b>Giant Fiber</b><span>A descending neuron that triggers the fly's fastest take-off.</span></div>
     </div>
-    <p class="muted" style="margin-top:22px">FlyVis simulates the circuit up to T4 and T5, including the medulla cells
+    <p class="muted reveal" style="margin-top:22px">FlyVis simulates the circuit up to T4 and T5, including the medulla cells
       above. LPLC2 and the Giant Fiber are built on top by facet. LC4, the Giant Fiber's other visual input, is not
       modelled.</p>
   </div>
@@ -254,32 +567,37 @@
 <section id="lplc2">
   <div class="wrap split">
     <div>
-      <h2>How LPLC2 sees danger</h2>
-      <h3>Four arms, one rule: everything must move outward at once.</h3>
-      <p class="muted">Each LPLC2 cell spreads four dendritic arms across the four layers of the lobula plate, where
+      <h2 class="reveal">How LPLC2 sees danger</h2>
+      <h3 class="reveal">Four arms, one rule: everything must move outward at once.</h3>
+      <p class="muted reveal">Each LPLC2 cell spreads four dendritic arms across the four layers of the lobula plate, where
         T4 and T5 of one direction live. Each arm extends the way its layer's motion points, so it is excited by edges
         moving outward from the cell's centre, and inhibited, through LPi interneurons, by edges moving inward.</p>
-      <p class="muted">An object sliding past moves outward on one side only; an object coming straight at the eye
+      <p class="muted reveal">An object sliding past moves outward on one side only; an object coming straight at the eye
         grows on every side. facet takes the geometric mean of the four arms, so the cell answers only when all four
         are driven together, as Klapoetke and colleagues found in real flies.</p>
     </div>
-    <div class="figure">
+    <div class="figure reveal">
       <svg viewBox="0 0 200 200" role="img" aria-label="An LPLC2 cell with four arms; an expanding edge drives all four">
-        <g fill="none" stroke="currentColor">
-          <circle cx="100" cy="100" r="46" stroke-opacity=".9" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <g fill="none" stroke="currentColor" style="color:var(--ice)">
+          <circle cx="100" cy="100" r="46" stroke-opacity=".9" stroke-width="1.5" stroke-dasharray="4 4">
+            <animate attributeName="r" values="14;86" dur="2.6s" repeatCount="indefinite"/>
+            <animate attributeName="stroke-opacity" values="1;0" dur="2.6s" repeatCount="indefinite"/>
+          </circle>
           <circle cx="100" cy="100" r="78" stroke-opacity=".25"/>
-          <g stroke-width="3" stroke-linecap="round">
-            <line x1="100" y1="92" x2="100" y2="30"/><line x1="100" y1="108" x2="100" y2="170"/>
-            <line x1="92" y1="100" x2="30" y2="100"/><line x1="108" y1="100" x2="170" y2="100"/>
-          </g>
-          <g stroke-width="1.5" stroke-opacity=".9">
-            <path d="M100 52 l-6 8 M100 52 l6 8"/><path d="M100 148 l-6 -8 M100 148 l6 -8"/>
-            <path d="M52 100 l8 -6 M52 100 l8 6"/><path d="M148 100 l-8 -6 M148 100 l-8 6"/>
-          </g>
         </g>
-        <circle cx="100" cy="100" r="7" fill="currentColor"/>
+        <g stroke-width="3" stroke-linecap="round" fill="none">
+          <line x1="108" y1="100" x2="170" y2="100" stroke="var(--right)"/>
+          <line x1="100" y1="92" x2="100" y2="30" stroke="var(--up)"/>
+          <line x1="92" y1="100" x2="30" y2="100" stroke="var(--left)"/>
+          <line x1="100" y1="108" x2="100" y2="170" stroke="var(--down)"/>
+        </g>
+        <g stroke-width="1.5" fill="none">
+          <path d="M148 100 l-8 -6 M148 100 l-8 6" stroke="var(--right)"/><path d="M100 52 l-6 8 M100 52 l6 8" stroke="var(--up)"/>
+          <path d="M52 100 l8 -6 M52 100 l8 6" stroke="var(--left)"/><path d="M100 148 l-6 -8 M100 148 l6 -8" stroke="var(--down)"/>
+        </g>
+        <circle cx="100" cy="100" r="7" fill="var(--ice)"/>
       </svg>
-      <p>One LPLC2 cell, its four arms, and an expanding edge (dashed) pushing outward along all of them.</p>
+      <p>One LPLC2 cell, its four arms, each tuned to one direction, and an expanding edge (dashed) pushing outward along all of them.</p>
     </div>
   </div>
 </section>
@@ -287,13 +605,14 @@
 <section id="signals">
   <div class="wrap split">
     <div>
-      <h2>The signals</h2>
-      <h3>What facet computes, every 20 milliseconds.</h3>
-      <p class="muted">All of it comes out of the simulation; nothing is fitted to the webcam. The same numbers are
+      <h2 class="reveal">The signals</h2>
+      <h3 class="reveal">What facet computes, every 20 milliseconds.</h3>
+      <p class="muted reveal">All of it comes out of the simulation; nothing is fitted to the webcam. The same numbers are
         written by <code>--json --stream</code>, ten times a second.</p>
     </div>
-<pre class="eq"><span class="c">passage    T4/T5 mean − its 20th percentile over 10 s</span>
+<pre class="eq reveal"><span class="c">passage    T4/T5 mean − its 20th percentile over 10 s</span>
            alarm above +0.008
+           <span class="c">(higher in the dark, where camera noise looks like motion)</span>
 
 <span class="c">LPLC2      geometric mean of the 4 arms</span>
 arm        Σ outward T4/T5 − Σ inward T4/T5
@@ -309,25 +628,11 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
   </div>
 </section>
 
-<section id="measured">
+<section id="cost">
   <div class="wrap">
-    <h2>What we measured</h2>
-    <h3>Tested on webcam clips, with controls.</h3>
-    <div class="table-wrap">
-    <table class="data">
-      <thead><tr><th>Clip, a dark phone in front of the webcam</th><th>Giant Fiber peak</th><th>Alarm (0.8)</th></tr></thead>
-      <tbody>
-        <tr><td>Brought close fast, stopping 15 cm from the lens</td><td class="num">2.26</td><td>danger</td></tr>
-        <tr><td>Fast pass sideways, close to the lens, blurred</td><td class="num">0.70</td><td class="muted">no</td></tr>
-        <tr><td>Normal pass sideways</td><td class="num">0.13</td><td class="muted">no</td></tr>
-        <tr><td>Nothing moving</td><td class="num">0.04</td><td class="muted">no</td></tr>
-        <tr><td>Taken away fast from 15 cm</td><td class="num">0.03</td><td class="muted">no</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p class="muted" style="margin-top:18px">The same object, the same speed, the same pixels changing: only the
-      approach makes the escape neuron fire. A pixel-difference detector cannot tell these apart.</p>
-    <div class="table-wrap">
+    <h2 class="reveal">What it costs</h2>
+    <h3 class="reveal">Being a fly is expensive. That is the point.</h3>
+    <div class="table-wrap reveal">
     <table class="data">
       <thead><tr><th>On a laptop (i5-10500H, GTX 1650 Max-Q 4 GB)</th><th>Cost</th></tr></thead>
       <tbody>
@@ -337,16 +642,16 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
       </tbody>
     </table>
     </div>
-    <p class="muted" style="margin-top:18px">Being a fly is expensive: hundreds of times the cost of a simple motion
-      detector. What it buys is the biology, and the difference between something passing and something coming.</p>
+    <p class="muted reveal" style="margin-top:18px">Hundreds of times the cost of a simple motion detector. What it buys
+      is the biology, and the difference between something passing and something coming.</p>
   </div>
 </section>
 
 <section id="glossary">
   <div class="wrap">
-    <h2>Glossary</h2>
-    <h3>The words on the screen.</h3>
-    <dl class="glossary">
+    <h2 class="reveal">Glossary</h2>
+    <h3 class="reveal">The words on the screen.</h3>
+    <dl class="glossary reveal">
       <dt>Ommatidium</dt><dd>One of the units of the compound eye, each with its own lens; the fly's "pixel". facet's eye has 721.</dd>
       <dt>Connectome</dt><dd>The complete wiring diagram of a nervous system, neuron by neuron and synapse by synapse, mapped from electron microscopy.</dd>
       <dt>T4 and T5</dt><dd>The fly's elementary motion detectors. T4 responds to brightening (ON) edges, T5 to darkening (OFF) ones; each comes in four subtypes, one per direction.</dd>
@@ -361,15 +666,15 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
 
 <section id="who">
   <div class="wrap">
-    <h2>Who it's for</h2>
-    <h3>For anyone who wants to show, teach or explore how a small brain sees.</h3>
+    <h2 class="reveal">Who it's for</h2>
+    <h3 class="reveal">For anyone who wants to show, teach or explore how a small brain sees.</h3>
     <div class="audiences">
-      <div class="aud"><b>Museums and science communication</b><span>A live, hands-on exhibit: visitors move in front of the camera and watch a fly's neurons respond.</span></div>
-      <div class="aud"><b>Teachers and students</b><span>Neuroscience, biology and computer vision, with real data from a connectome-based model on real scenes.</span></div>
-      <div class="aud"><b>Researchers</b><span>A quick testbed for looming, ON/OFF pathways and escape timing on natural video.</span></div>
-      <div class="aud"><b>Local-AI developers</b><span>A fast, cheap detector decides <i>when</i> to look; a larger model decides <i>what</i>. All on one laptop.</span></div>
-      <div class="aud"><b>Makers and artists</b><span>Custom labels and JSON output plug facet into installations, logs and other programs.</span></div>
-      <div class="aud"><b>Not for surveillance</b><span>A motion sensor costing a few euros detects movement far more cheaply. facet is about the biology.</span></div>
+      <div class="aud reveal"><b>Museums and science communication</b><span>A live, hands-on exhibit: visitors move in front of the camera and watch a fly's neurons respond.</span></div>
+      <div class="aud reveal"><b>Teachers and students</b><span>Neuroscience, biology and computer vision, with real data from a connectome-based model on real scenes.</span></div>
+      <div class="aud reveal"><b>Researchers</b><span>A quick testbed for looming, ON/OFF pathways and escape timing on natural video.</span></div>
+      <div class="aud reveal"><b>Local-AI developers</b><span>A fast, cheap detector decides <i>when</i> to look; a larger model decides <i>what</i>. All on one laptop.</span></div>
+      <div class="aud reveal"><b>Makers and artists</b><span>Custom labels and JSON output plug facet into installations, logs and other programs.</span></div>
+      <div class="aud reveal"><b>Not for surveillance</b><span>A motion sensor costing a few euros detects movement far more cheaply. facet is about the biology.</span></div>
     </div>
   </div>
 </section>
@@ -377,9 +682,9 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
 <section id="start">
   <div class="wrap two">
     <div>
-      <h2>Get started</h2>
-      <h3>Windows, a GPU for d1, a webcam.</h3>
-      <ul class="plain">
+      <h2 class="reveal">Get started</h2>
+      <h3 class="reveal">Windows, a GPU for d1, a webcam.</h3>
+      <ul class="plain reveal">
         <li><b>GPU</b> for d1, through Vulkan; the fly runs on the CPU</li>
         <li><b>Python</b> 3.12</li>
         <li><b>Disk</b> about 2 GB with d1, a few more while the fly is converted</li>
@@ -387,7 +692,7 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
       </ul>
     </div>
     <div>
-<pre class="code"><span class="c"># environment, the fly and d1-2B</span>
+<pre class="code reveal"><span class="c"># environment, the fly and d1-2B</span>
 powershell -ExecutionPolicy Bypass -File setup.ps1
 
 <span class="c"># point facet at Pithos</span>
@@ -401,7 +706,7 @@ python facet.py --labels "cat, dog, bird"
 
 <span class="c"># for other programs</span>
 python facet.py --json --stream</pre>
-      <p class="muted" style="margin-top:16px">The full guide, with every option and the JSON format, is in the <a href="https://github.com/benmaster82/facet-fly#readme">README</a>.</p>
+      <p class="muted reveal" style="margin-top:16px">The full guide, with every option and the JSON format, is in the <a href="https://github.com/benmaster82/facet-fly#readme">README</a>.</p>
     </div>
   </div>
 </section>
@@ -409,13 +714,14 @@ python facet.py --json --stream</pre>
 <section id="honest">
   <div class="wrap two">
     <div>
-      <h2>Honest limits</h2>
-      <h3>A model of a fly, not a fly.</h3>
+      <h2 class="reveal">Honest limits</h2>
+      <h3 class="reveal">A model of a fly, not a fly.</h3>
     </div>
-    <ul class="plain">
+    <ul class="plain reveal">
       <li><b>FlyVis</b> is a model of the optic lobe, validated on known neuron properties, not a recording.</li>
       <li><b>LPLC2 and the Giant Fiber</b> are our construction on FlyVis and FlyWire; LC4, the Giant Fiber's second input, is not modelled.</li>
       <li><b>Like a real fly</b>, it reacts to fast, dark approaches; slow or light ones often stay below threshold.</li>
+      <li><b>In a dark room</b> a slow webcam's noise still raises false passages; danger is not affected.</li>
       <li><b>d1</b> can only choose among the labels it is given.</li>
     </ul>
   </div>
@@ -424,11 +730,11 @@ python facet.py --json --stream</pre>
 <section id="credits">
   <div class="wrap two">
     <div>
-      <h2>Built on</h2>
-      <h3>Open science and local AI.</h3>
+      <h2 class="reveal">Built on</h2>
+      <h3 class="reveal">Open science and local AI.</h3>
     </div>
     <div>
-    <ul class="plain refs">
+    <ul class="plain refs reveal">
       <li><b><a href="https://github.com/TuragaLab/flyvis">FlyVis</a></b>: Lappalainen, J. K. et al. Connectome-constrained networks predict neural activity across the fly visual system. <i>Nature</i> 634, 1132–1140 (2024). <a href="https://doi.org/10.1038/s41586-024-07939-3">doi:10.1038/s41586-024-07939-3</a></li>
       <li><b><a href="https://codex.flywire.ai/about_flywire">FlyWire</a></b>: Dorkenwald, S. et al. Neuronal wiring diagram of an adult brain. <i>Nature</i> 634, 124–138 (2024). <a href="https://doi.org/10.1038/s41586-024-07558-y">doi:10.1038/s41586-024-07558-y</a></li>
       <li>Schlegel, P. et al. Whole-brain annotation and multi-connectome cell typing of Drosophila. <i>Nature</i> 634, 139–152 (2024). <a href="https://doi.org/10.1038/s41586-024-07686-5">doi:10.1038/s41586-024-07686-5</a></li>
@@ -438,8 +744,22 @@ python facet.py --json --stream</pre>
       <li><b>Giant Fiber</b>: von Reyn, C. R. et al. A spike-timing mechanism for action selection. <i>Nature Neuroscience</i> 17, 962–970 (2014). <a href="https://doi.org/10.1038/nn.3741">doi:10.1038/nn.3741</a></li>
       <li><b><a href="https://huggingface.co/LiquidAI/d1-2B">d1-2B</a></b>: Liquid AI. Open d1: Edge decision models for text, vision, and audio. Liquid AI Blog (2026). LFM Open License v1.0.</li>
       <li><b><a href="https://github.com/benmaster82/Pithos">Pithos</a></b>: the local inference engine that serves d1.</li>
+      <li><b><a href="https://github.com/benmaster82/fly-corridor">fly-corridor</a></b>: the simulated benchmark behind facet, with every run's data. Pandora Lab, MIT License.</li>
     </ul>
-    <p class="muted" style="margin-top:18px;font-size:15px">Using facet in teaching, an exhibition or a paper? Please cite these works; BibTeX for all of them is in <a href="https://github.com/benmaster82/facet-fly/blob/main/CITATIONS.bib"><code>CITATIONS.bib</code></a>.</p>
+    <p class="muted reveal" style="margin-top:18px;font-size:15px">Using facet in teaching, an exhibition or a paper? Please cite these works; BibTeX for all of them is in <a href="https://github.com/benmaster82/facet-fly/blob/main/CITATIONS.bib"><code>CITATIONS.bib</code></a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2 class="reveal">Try it</h2>
+    <h3 class="reveal">Point a webcam at the room. Then bring your hand in, fast.</h3>
+    <p class="muted reveal">Free and open source, MIT licensed. Everything runs on your own computer.</p>
+    <div class="cta reveal">
+      <a class="btn solid" href="#start">Get started</a>
+      <a class="btn" href="https://github.com/benmaster82/facet-fly">View on GitHub</a>
+      <a class="btn" href="https://github.com/benmaster82/fly-corridor">The experiment</a>
     </div>
   </div>
 </section>
@@ -452,6 +772,203 @@ python facet.py --json --stream</pre>
   </footer>
 </div>
 
+<script>
+(() => {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* nav border once the page scrolls */
+  const bar = document.querySelector(".navbar");
+  addEventListener("scroll", () => bar.classList.toggle("scrolled", scrollY > 8), { passive: true });
+
+  /* reveal on scroll, bars grow, numbers count up */
+  const grow = box => box.querySelectorAll(".fill").forEach(f => { f.style.width = (f.dataset.v / box.dataset.max * 100) + "%"; });
+  const count = el => {
+    const end = +el.dataset.count, t0 = performance.now(), d = 1400;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(end * e).toLocaleString("en-US");
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const seen = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    en.target.classList.add("in");
+    if (en.target.classList.contains("bars")) grow(en.target);
+    if (!still) en.target.querySelectorAll("[data-count]").forEach(count);
+    seen.unobserve(en.target);
+  }), { threshold: .15 });
+  document.querySelectorAll(".reveal").forEach(el => seen.observe(el));
+  /* each bar chart: a dashed reference line at data-ref, axis labels at whole numbers of a 0 to data-max scale */
+  document.querySelectorAll(".bars").forEach(box => {
+    const max = +box.dataset.max, ref = +box.dataset.ref, rows = box.querySelectorAll(".row"), first = rows[0], lastRow = rows[rows.length - 1];
+    const thr = document.createElement("div"); thr.className = "thr";
+    thr.innerHTML = "<span></span>"; thr.firstChild.textContent = box.dataset.refLabel; box.appendChild(thr);
+    const place = () => {
+      const a = first.querySelector(".track").getBoundingClientRect(), b = box.getBoundingClientRect();
+      thr.style.left = (a.left - b.left + a.width * ref / max) + "px";
+      thr.style.top = (first.offsetTop + 4) + "px";
+      thr.style.bottom = (box.offsetHeight - lastRow.offsetTop - lastRow.offsetHeight + 4) + "px";
+    };
+    place(); addEventListener("resize", place);
+    const ax = box.querySelector(".axis div:nth-child(2)");
+    ax.style.position = "relative"; ax.style.height = "1.2em";
+    [...ax.children].forEach(s => { const v = +s.textContent; s.style.position = "absolute"; s.style.left = (v / max * 100) + "%"; s.style.transform = v ? "translateX(-50%)" : "none"; });
+  });
+
+  /* ---- the live eye: an illustration of what facet shows, not the model ---- */
+  const N = 15;                                    /* a hexagon of radius 15 has exactly 721 cells */
+  const box = document.getElementById("eyebox"), cv = document.getElementById("eye"), cx = cv.getContext("2d");
+  const cells = [], lp = [];
+  for (let q = -N; q <= N; q++) for (let r = Math.max(-N, -q - N); r <= Math.min(N, -q + N); r++)
+    cells.push({ x: Math.sqrt(3) * (q + r / 2), y: 1.5 * r, a: 0, ang: 0 });
+  for (let q = -3; q <= 3; q++) for (let r = Math.max(-3, -q - 3); r <= Math.min(3, -q + 3); r++)
+    lp.push({ x: Math.sqrt(3) * (q + r / 2) * 4, y: 1.5 * r * 4, on: 0 });   /* 37 LPLC2 cells */
+  const anchors = [[255, 90, 90], [74, 222, 128], [34, 211, 238], [167, 139, 250]];   /* right, up, left, down */
+  const dirColor = ang => {                        /* ang in radians, 0 = right, counter-clockwise */
+    const t = ((ang / (Math.PI / 2)) % 4 + 4) % 4, i = Math.floor(t), f = t - i, a = anchors[i], b = anchors[(i + 1) % 4];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  };
+  let W = 0, H = 0, S = 1, OX = 0, OY = 0;
+  const resize = () => {
+    const r = box.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    S = Math.min(W / (Math.sqrt(3) * (2 * N + 1) + 1), H / (3 * N + 3));
+    OX = W / 2; OY = H / 2;
+  };
+  resize(); addEventListener("resize", () => { resize(); if (still) draw(); });   /* a resize clears the canvas */
+  const toUnits = (px, py) => [(px - OX) / S, (py - OY) / S];
+
+  const PASS = .012;                               /* shown as facet's own limit, 0.008 */
+  let ptr = null, last = 0, idle = 0, loom = null, gf = 0, motion = 0, looming = 0;
+  let alarm = { kind: "", t: 0 };
+  const startLoom = (x, y) => { loom = { x, y, t: 0, r: 3, T: 1.6 }; };
+  box.addEventListener("pointermove", e => {
+    const b = box.getBoundingClientRect(), [x, y] = toUnits(e.clientX - b.left, e.clientY - b.top), now = performance.now();
+    if (ptr && now > ptr.t) { const dt = (now - ptr.t) / 1000; ptr.vx = (x - ptr.x) / dt; ptr.vy = (y - ptr.y) / dt; }
+    ptr = { x, y, t: now, vx: ptr ? ptr.vx : 0, vy: ptr ? ptr.vy : 0 }; idle = 0;
+  });
+  box.addEventListener("pointerleave", () => { ptr = null; });
+  box.addEventListener("pointerdown", e => {
+    const b = box.getBoundingClientRect(), [x, y] = toUnits(e.clientX - b.left, e.clientY - b.top);
+    startLoom(x, y); idle = 0;
+  });
+
+  /* when nobody touches it: something passes, then something comes */
+  let demo = { t: 0, phase: 0 }, ghost = null;
+  const runDemo = dt => {
+    demo.t += dt;
+    if (demo.phase === 0 && demo.t > .6) { demo.phase = 1; demo.t = 0; ghost = { x: -N * 1.9, y: -4 + Math.random() * 8 }; }
+    if (demo.phase === 1) {
+      const k = demo.t / 1.5, px = -N * 1.9 + k * N * 3.8, py = ghost.y + Math.sin(k * Math.PI) * 4;
+      ptr = { x: px, y: py, vx: (px - ghost.x) / dt, vy: (py - ghost.py || 0) / dt, t: 0 }; ghost.x = px; ghost.py = py;
+      if (k >= 1) { ptr = null; demo.phase = 2; demo.t = 0; }
+    }
+    if (demo.phase === 2 && demo.t > 1.6) { startLoom((Math.random() - .5) * 10, (Math.random() - .5) * 8); demo.phase = 3; demo.t = 0; }
+    if (demo.phase === 3 && demo.t > 3.6) { demo.phase = 0; demo.t = 0; }
+  };
+
+  const st = document.getElementById("status"), stMain = document.getElementById("st-main"), stSide = document.getElementById("st-side");
+  const mM = document.getElementById("m-motion"), mL = document.getElementById("m-loom"), mG = document.getElementById("m-gf");
+  const oM = document.getElementById("o-motion"), oL = document.getElementById("o-loom"), oG = document.getElementById("o-gf");
+  const gMeter = document.getElementById("g-meter");
+
+  const step = dt => {
+    const fade = Math.exp(-dt / .28);
+    for (const c of cells) c.a *= fade;
+    /* motion: the columns under a moving edge light up with its direction */
+    if (ptr) {
+      const sp = Math.hypot(ptr.vx, ptr.vy);
+      if (sp > 2) {
+        const ang = Math.atan2(-ptr.vy, ptr.vx), k = Math.min(1, sp / 45);
+        for (const c of cells) {
+          const d = Math.hypot(c.x - ptr.x, c.y - ptr.y);
+          if (d < 4.2) { const v = k * (1 - d / 4.2); if (v > c.a * .6) c.ang = ang; c.a = Math.max(c.a, v); }
+        }
+      }
+      ptr.vx *= .8; ptr.vy *= .8;
+    }
+    /* looming: an edge grows on every side, each column sees it moving outward */
+    let drive = 0;
+    if (loom) {
+      loom.t += dt;
+      const r = loom.r / Math.max(.04, 1 - loom.t / loom.T), w = 1.6;
+      for (const c of cells) {
+        const dx = c.x - loom.x, dy = c.y - loom.y, d = Math.hypot(dx, dy), e = 1 - Math.abs(d - r) / w;
+        if (e > 0) { c.ang = Math.atan2(-dy, dx); c.a = Math.max(c.a, e); }
+      }
+      for (const u of lp) {
+        const d = Math.hypot(u.x - loom.x, u.y - loom.y);
+        if (r > d + .5 && r < d + 7 && r < 26) { u.on = 1; drive++; }
+      }
+      loom.cur = r;
+      if (r > 2.4 * N) loom = null;
+    }
+    for (const u of lp) u.on *= Math.exp(-dt / .18);
+    /* Giant Fiber: a leaky sum of LPLC2, slowed down here so you can watch it rise */
+    gf += dt / .16 * (drive * .1 - gf);
+    looming = drive;
+    let m = 0; for (const c of cells) m += c.a; m /= cells.length;
+    motion = motion * .85 + m * .15;
+    const now = performance.now() / 1000;
+    if (gf > .8 && alarm.kind !== "danger") alarm = { kind: "danger", t: now };
+    else if (!alarm.kind && motion > PASS) alarm = { kind: "passage", t: now };
+    if (alarm.kind && now - alarm.t > (alarm.kind === "danger" ? 2.8 : 1.6) && gf < .8) alarm = { kind: "", t: 0 };
+  };
+
+  const draw = () => {
+    cx.clearRect(0, 0, W, H);
+    const R = S * .44;
+    if (loom && loom.cur) {
+      cx.fillStyle = "rgba(0,0,0,.55)";
+      cx.beginPath(); cx.arc(OX + loom.x * S, OY + loom.y * S, Math.max(0, loom.cur - 1) * S, 0, 7); cx.fill();
+    }
+    for (const c of cells) {
+      const X = OX + c.x * S, Y = OY + c.y * S;
+      cx.fillStyle = "rgba(232,244,250,.11)";
+      cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.fill();
+      if (c.a > .03) {
+        const [r, g, b] = dirColor(c.ang);
+        cx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${Math.min(1, c.a).toFixed(3)})`;
+        cx.beginPath(); cx.arc(X, Y, R * 1.12, 0, 7); cx.fill();
+      }
+    }
+    for (const u of lp) {
+      const X = OX + u.x * S, Y = OY + u.y * S, z = S * .62;
+      cx.fillStyle = `rgba(232,244,250,${(.22 + .78 * u.on).toFixed(3)})`;
+      if (u.on > .3) { cx.shadowColor = "rgba(255,255,255,.9)"; cx.shadowBlur = 12 * u.on; }
+      cx.fillRect(X - z / 2, Y - z / 2, z, z); cx.shadowBlur = 0;
+    }
+    const lit = lp.filter(u => u.on > .5).length;
+    mM.style.width = Math.min(100, motion / (3 * PASS) * 100) + "%"; oM.textContent = (motion * .008 / PASS).toFixed(3);
+    mL.style.width = (lit / 37 * 100) + "%"; oL.textContent = lit + " / 37";
+    mG.style.width = Math.min(100, gf / 1.6 * 100) + "%"; oG.textContent = gf.toFixed(2);
+    gMeter.classList.toggle("over", gf > .8);
+    const k = alarm.kind;
+    st.className = "status " + k;
+    if (k === "danger") {
+      stMain.textContent = "▲ DANGER";
+      stSide.textContent = performance.now() / 1000 - alarm.t < 1.1 ? "reflex · d1 looking…" : "d1 names it from your list";
+    } else if (k === "passage") { stMain.textContent = "● PASSAGE"; stSide.textContent = "T4/T5 above their limit"; }
+    else { stMain.textContent = "Watching"; stSide.textContent = ""; }
+  };
+
+  if (still) {                                     /* one still frame: an approach, half way */
+    startLoom(0, 0); for (let i = 0; i < 40; i++) step(.02); draw(); return;
+  }
+  let running = true;
+  new IntersectionObserver(([en]) => { running = en.isIntersecting; if (running) { last = 0; requestAnimationFrame(frame); } }).observe(box);
+  function frame(t) {
+    if (!running || document.hidden) { if (document.hidden) setTimeout(() => requestAnimationFrame(frame), 500); return; }
+    const dt = last ? Math.min(.05, (t - last) / 1000) : .016; last = t;
+    idle += dt;
+    if (idle > 2.5) runDemo(dt);
+    step(dt); draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="pandora" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M56.56 8.18C55.87 8.21 55.09 8.26 54.36 8.33C53.63 8.40 52.90 8.47 52.18 8.59C51.46 8.70 50.73 8.84 50.02 9.00C49.30 9.16 48.59 9.34 47.88 9.53C47.18 9.73 46.47 9.93 45.78 10.17C45.09 10.41 44.40 10.67 43.72 10.95C43.05 11.23 42.37 11.53 41.72 11.85C41.06 12.18 40.41 12.53 39.78 12.89C39.14 13.25 38.51 13.64 37.89 14.03C37.27 14.42 36.66 14.82 36.06 15.24C35.46 15.66 34.86 16.09 34.29 16.55C33.72 17.00 33.17 17.49 32.62 17.98C32.07 18.46 31.53 18.96 31.01 19.47C30.48 19.99 29.97 20.51 29.48 21.06C28.99 21.60 28.51 22.16 28.04 22.72C27.58 23.29 27.12 23.87 26.68 24.45C26.24 25.04 25.81 25.63 25.40 26.24C24.99 26.85 24.62 27.48 24.24 28.11C23.87 28.74 23.51 29.38 23.15 30.02C22.80 30.66 22.45 31.31 22.12 31.96C21.79 32.62 21.48 33.28 21.19 33.95C20.89 34.63 20.63 35.31 20.36 35.99C20.09 36.68 19.83 37.36 19.58 38.05C19.34 38.74 19.09 39.43 18.87 40.13C18.65 40.83 18.46 41.54 18.26 42.25C18.06 42.95 17.87 43.66 17.67 44.37C17.47 45.07 17.28 45.78 17.06 46.48C16.85 47.18 16.61 47.88 16.38 48.57C16.15 49.27 15.93 49.97 15.68 50.66C15.43 51.35 15.15 52.03 14.88 52.71C14.60 53.39 14.33 54.07 14.04 54.74C13.74 55.41 13.43 56.07 13.11 56.73C12.79 57.39 12.46 58.05 12.13 58.70C11.80 59.36 11.48 60.02 11.13 60.66C10.77 61.30 10.39 61.93 10.03 62.56C9.66 63.20 9.29 63.83 8.91 64.46C8.54 65.09 8.17 65.72 7.78 66.34C7.38 66.96 6.97 67.57 6.57 68.18C6.17 68.80 5.78 69.42 5.39 70.04C5.01 70.67 4.62 71.29 4.25 71.92C3.87 72.55 3.48 73.18 3.16 73.83C2.83 74.49 2.50 75.16 2.31 75.86C2.12 76.56 1.90 77.35 2.03 78.03C2.15 78.70 2.55 79.44 3.04 79.92C3.53 80.40 4.30 80.67 4.98 80.91C5.66 81.15 6.41 81.25 7.13 81.36C7.86 81.47 8.59 81.53 9.32 81.59C10.05 81.64 10.79 81.66 11.52 81.71C12.25 81.75 12.98 81.80 13.71 81.85C14.44 81.89 15.18 81.94 15.91 81.99C16.64 82.05 17.37 82.12 18.10 82.18C18.83 82.24 19.56 82.30 20.29 82.37C21.02 82.45 21.75 82.53 22.48 82.62C23.20 82.72 23.93 82.82 24.65 82.94C25.38 83.06 26.10 83.19 26.82 83.33C27.54 83.48 28.25 83.64 28.97 83.81C29.68 83.98 30.39 84.16 31.10 84.36C31.80 84.55 32.51 84.75 33.21 84.96C33.91 85.17 34.62 85.39 35.31 85.62C36.00 85.86 36.69 86.12 37.38 86.38C38.06 86.63 38.75 86.90 39.43 87.16C40.12 87.42 40.81 87.68 41.49 87.93C42.18 88.19 42.86 88.45 43.55 88.70C44.24 88.95 44.94 89.19 45.63 89.42C46.33 89.65 47.03 89.87 47.73 90.07C48.44 90.27 49.15 90.45 49.87 90.61C50.58 90.78 51.30 90.93 52.02 91.07C52.74 91.20 53.46 91.34 54.19 91.44C54.91 91.54 55.64 91.60 56.37 91.66C57.10 91.72 57.84 91.77 58.57 91.79C59.30 91.82 60.04 91.81 60.77 91.80C61.50 91.78 62.24 91.76 62.97 91.70C63.70 91.63 64.43 91.54 65.15 91.43C65.87 91.31 66.59 91.17 67.31 91.02C68.03 90.86 68.74 90.69 69.45 90.50C70.16 90.31 70.86 90.10 71.55 89.86C72.25 89.62 72.93 89.35 73.61 89.07C74.28 88.79 74.95 88.49 75.61 88.17C76.27 87.85 76.93 87.51 77.57 87.16C78.21 86.80 78.84 86.43 79.46 86.03C80.07 85.64 80.67 85.21 81.26 84.78C81.85 84.34 82.43 83.89 83.00 83.43C83.57 82.97 84.14 82.50 84.68 82.01C85.22 81.52 85.75 81.01 86.26 80.48C86.77 79.95 87.24 79.39 87.71 78.83C88.19 78.27 88.65 77.70 89.10 77.12C89.55 76.54 89.99 75.96 90.41 75.35C90.83 74.75 91.22 74.13 91.60 73.50C91.98 72.88 92.34 72.24 92.69 71.59C93.05 70.95 93.40 70.31 93.72 69.65C94.04 68.99 94.33 68.32 94.61 67.64C94.90 66.96 95.16 66.28 95.41 65.59C95.66 64.90 95.89 64.20 96.10 63.50C96.31 62.80 96.51 62.09 96.68 61.38C96.86 60.67 97.03 59.95 97.17 59.23C97.30 58.51 97.40 57.78 97.49 57.06C97.59 56.33 97.68 55.60 97.75 54.87C97.82 54.14 97.88 53.41 97.91 52.68C97.94 51.95 97.96 51.21 97.94 50.48C97.92 49.75 97.86 49.01 97.81 48.28C97.76 47.55 97.72 46.82 97.64 46.09C97.55 45.36 97.44 44.64 97.32 43.91C97.19 43.19 97.04 42.47 96.89 41.76C96.73 41.04 96.57 40.32 96.39 39.61C96.22 38.90 96.03 38.19 95.81 37.49C95.59 36.79 95.34 36.10 95.08 35.42C94.82 34.73 94.52 34.06 94.23 33.39C93.94 32.72 93.65 32.04 93.33 31.38C93.01 30.72 92.67 30.07 92.30 29.44C91.94 28.80 91.55 28.18 91.16 27.56C90.77 26.94 90.38 26.31 89.96 25.71C89.55 25.11 89.11 24.52 88.66 23.94C88.21 23.36 87.74 22.79 87.26 22.24C86.78 21.69 86.28 21.15 85.78 20.62C85.27 20.08 84.77 19.55 84.24 19.05C83.71 18.54 83.16 18.05 82.60 17.58C82.04 17.10 81.47 16.65 80.89 16.20C80.31 15.75 79.72 15.31 79.12 14.89C78.52 14.46 77.92 14.04 77.29 13.66C76.67 13.28 76.02 12.93 75.38 12.58C74.73 12.24 74.07 11.91 73.41 11.60C72.75 11.28 72.08 10.98 71.40 10.71C70.72 10.43 70.03 10.18 69.33 9.95C68.64 9.72 67.93 9.53 67.22 9.35C66.51 9.17 65.79 9.01 65.07 8.87C64.35 8.73 63.63 8.61 62.90 8.51C62.18 8.40 61.45 8.32 60.71 8.26C59.98 8.20 59.21 8.17 58.52 8.15C57.83 8.14 57.25 8.15 56.56 8.18ZM79.13 59.95A10.83 11.61 10.8 1 0 57.85 55.90A10.83 11.61 10.8 1 0 79.13 59.95ZM88.24 45.30A3.03 10.64 169.1 1 0 94.19 44.15A3.03 10.64 169.1 1 0 88.24 45.30Z"/></symbol>
 </svg>
