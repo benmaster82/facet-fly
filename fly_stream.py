@@ -21,11 +21,9 @@ import sys
 import time
 
 import numpy as np
-import torch
 from PIL import Image
 
 import fly
-from flyvis.utils.nn_utils import simulation
 
 
 class Stream:
@@ -33,13 +31,13 @@ class Stream:
         self.fps, self.camera_fps = fps, camera_fps
         cal = np.load(fly.HERE / "data" / "lplc2-calibration.npz")
         row = list(cal["models"]).index(fly.MODEL)
-        self.network = fly.load(fly.MODEL)
-        self.grid, self.uv = fly.lattice_nodes(self.network.connectome, fly.MOTION)
-        self.keep = torch.as_tensor(self.grid.ravel())
+        if fps != 50.0:
+            raise ValueError("the fly's network was converted for 50 steps a second")
+        self.network = fly.Network()
+        self.uv = fly.columns()
         self.preferred, self.weight = cal["preferred"][row], fly.weights(cal, row)
         self.synapses = fly.synapses_per_lplc2()
-        self.params = None
-        self.state = None
+        self.adapted = False
         self.gf = 0.0          # Giant Fiber membrane, carried across chunks
         self.rest = None       # T4/T5 running average, for the live view
         self.clock = 0.0       # camera time already simulated
@@ -60,19 +58,16 @@ class Stream:
 
     def push(self, frames):
         """Camera frames in, Giant Fiber trace (one value per simulation step) out."""
-        movie = self._upsample(self._canvas(frames))
-        dt = 1 / self.fps
-        with torch.no_grad():
-            inputs = fly.receptor_inputs([movie])
-            if self.state is None:
-                # Adapt to the first frame for 0.5 s before reporting anything.
-                self.state = self.network.steady_state(0.5, dt, 1)
-                self._run(inputs[:, :1].expand(-1, int(0.5 * self.fps), -1, -1), dt)
-            lattice = self._run(inputs, dt)
+        inputs = self._upsample(fly.receptor_inputs(self._canvas(frames)))
+        if not self.adapted:
+            # Adapt to the first frame for 0.5 s before reporting anything.
+            self.network.run(np.repeat(inputs[:1], int(0.5 * self.fps), 0))
+            self.adapted = True
+        lattice = self.network.run(inputs)                # (steps, 8 subtypes, columns)
         # Motion anywhere: T4/T5 activity above rest, averaged over every column and direction.
-        self.motion = np.maximum(lattice[0], 0).mean(-1)
-        self._picture(lattice[0].reshape(-1, *self.grid.shape))
-        cells = fly.lplc2(lattice.reshape(*lattice.shape[:2], *self.grid.shape), self.uv, self.preferred, self.weight)
+        self.motion = np.maximum(lattice, 0).mean((1, 2))
+        self._picture(lattice)
+        cells = fly.lplc2(lattice[None], self.uv, self.preferred, self.weight)
         self.cells = cells[0].max(0)                  # each LPLC2's strongest response in this chunk
         return self._integrate(self.synapses * cells.sum(-1)[0])
 
@@ -89,21 +84,6 @@ class Stream:
         pref = np.stack([np.cos(np.radians(self.preferred)), np.sin(np.radians(self.preferred))], 1)
         self.flow = np.maximum(peak, 0).T @ pref      # (columns, 2): x right, y up
         self.subtypes = np.maximum(peak, 0).mean(1)   # T4a-d, T5a-d
-
-    def _run(self, inputs, dt):
-        net = self.network
-        with simulation(net):
-            net.stimulus.zero(1, inputs.shape[1])
-            net.stimulus.add_input(inputs)
-            x = net.stimulus()
-            if self.params is None:
-                net.clamp()
-                self.params = net._param_api()
-            out = []
-            for i in range(x.shape[1]):
-                self.state = net._next_state(self.params, self.state, x[:, i], dt)
-                out.append(self.state.nodes.activity[..., self.keep])
-        return torch.stack(out, 1).cpu().numpy()
 
     def _integrate(self, drive):
         """The Giant Fiber leaky integrator, continued from the previous chunk."""
@@ -149,6 +129,6 @@ if __name__ == "__main__":
             trace.append(stream.push(clip[k:k + 3]))
         trace = np.concatenate(trace)
         took = time.perf_counter() - start
-        print(f"{path}: {took / ((len(clip) - 3) / 30):.2f}x real time on "
-              f"{'the GPU' if torch.cuda.is_available() else 'the CPU'}; Giant Fiber max {trace.max():.2f} "
+        print(f"{path}: {took / ((len(clip) - 3) / 30):.2f}x real time; "
+              f"Giant Fiber max {trace.max():.2f} "
               f"at {0.1 + trace.argmax() / stream.fps:.1f} s", flush=True)

@@ -1,12 +1,5 @@
-# facet, Python 3.12, one environment for the terminal and the fly.
-# PyTorch with CUDA 12.6 runs on NVIDIA drivers from 560 on; without an NVIDIA GPU, replace the index
-# with https://download.pytorch.org/whl/cpu (the fly then runs about 3x slower than real time allows).
---extra-index-url https://download.pytorch.org/whl/cu126
-torch==2.14.1
-torchvision==0.29.1
-flyvis==1.2.0
-datamate==1.0.0
-h5py==3.16.0
+# facet, Python 3.12, one environment for the terminal and the fly. No PyTorch: see requirements-convert.txt.
 numpy==2.2.1
+scipy>=1.15,<2
 pillow==13.0.0
 av==19.1.0

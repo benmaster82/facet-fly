@@ -3,3 +3,7 @@
 models/
 __pycache__/
 *.jsonl
+/prova.ps1
+workspace/
+*.mp4
+/CONSEGNE.md

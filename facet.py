@@ -1,7 +1,7 @@
 """facet: a fly's eye watching your webcam, in the terminal.
 
-The fly is FlyVis model 0 (fly.py and fly_stream.py, on the GPU when PyTorch
-has CUDA), seeing the webcam through its 721 ommatidia. Two of its pathways can
+The fly is FlyVis model 0 (fly.py and fly_stream.py, on the CPU),
+seeing the webcam through its 721 ommatidia. Two of its pathways can
 raise an alarm, each switched on or off with a key:
 
   passage  T4/T5, the motion detectors, rise above their rest level:
@@ -10,13 +10,14 @@ raise an alarm, each switched on or off with a key:
            crosses its threshold: something is about to hit. It takes
            priority over a passage.
 
-On an alarm d1-2B, served by Pithos on the GPU, looks at the camera frame
-cropped to what changed and says what the object is. The screen shows only
+The alarm is given at once, as a reflex. Then d1-2B, served by Pithos on the
+GPU, looks at the camera frame cropped to what changed and says what the
+object is. The screen shows only
 the eye (each column coloured by the direction T4/T5 see, LPLC2 cells lit
 white), the three signals and the alarms.
 
     python facet.py                     # the eye in the terminal; keys p, d, q
-    python facet.py --json              # one JSON line per alarm on stdout
+    python facet.py --json              # JSON lines on stdout: the reflex, then what it was
     python facet.py --json --stream     # and one line of signals every 100 ms
     python facet.py --labels "cat, dog, bird"       # what d1 may answer ('other' is added)
     python facet.py --labels-file labels.txt --question "Which animal is this?"
@@ -38,6 +39,7 @@ import threading
 import time
 import urllib.request
 from datetime import datetime
+from fractions import Fraction
 from pathlib import Path
 
 import av
@@ -50,7 +52,12 @@ SIDE = 480               # centre square of the 640 x 480 camera
 CHUNK = 3                # camera frames per message to the fly (100 ms)
 FLY_FPS = 50
 BUFFER_S = 2             # camera frames kept for d1's picture
-REFRACTORY_S = 1.0       # after d1 answers, before the next alarm
+REFRACTORY_S = 1.0       # after a danger's peak, before the next danger
+START_S = 1.5            # no passage before this
+SLOW_FPS = 22            # below this the screen warns that the camera is slow
+DARK = 32                # mean brightness (0-255) under which the passage limit rises, see passage_limit
+RECORD_S = 30            # length of a --record video
+PASSAGE_REST_S = 2.0     # after a passage's peak, before the next passage
 SETTLE_S = 0.4           # a passage is reported this long after its peak, if nothing larger follows
 BASELINE_S = 10          # T4/T5 rest level: 20th percentile over this window
 CHANGE = 40              # pixel change (0-255) that counts when cropping around the object
@@ -67,6 +74,15 @@ LABELS = {
     "clothing": "Clothing or fabric", "other": "Something else",
 }
 QUESTION = "What is the main object closest to the camera in this picture?"
+# --fusion: what the second pass also asks d1, and how sure it must be. The three numbers are starting points,
+# not measured: tune them on labelled clips.
+REAL = {
+    "danger": "Is a solid object really close to the camera, rather than only a shadow or a change of light?",
+    "passage": "Is a solid object really in view, rather than only a shadow or a change of light?",
+}
+REAL_YES, REAL_NO = 0.7, 0.3
+FLOW_MIN = 0.05          # whole-field translation below this: the direction is not reported to d1
+CENTRE_DEG = 15          # LPLC2 hotspot within this of the axis: "centre"
 FLY_ERROR_LINES = 12     # lines of a crashed child's output shown in the error
 PITHOS_LOG = HERE / ".cache" / "pithos.log"
 
@@ -108,19 +124,64 @@ def tail(path, lines=FLY_ERROR_LINES):
     return (":\n  " + "\n  ".join(text) + f"\n  (full log: {path})") if text else ""
 
 
-class Trigger:
-    """Crossing `threshold` arms an event; it fires with its peak once `settle` seconds pass without a new
-    maximum (0: as soon as the signal falls)."""
+def describe(fly, kind, close_up=True):
+    """The fly's alarm in words, the `state` d1 reads with --fusion: d1 was not trained on T4/T5 or LPLC2
+    values. Positions are given as words because the camera picture is stretched over the fly's 150 degrees.
+    ON/OFF is used only for danger: an object crossing sideways has both a leading and a trailing edge."""
+    text = ["The first picture is the whole view of the camera, the second a close-up of what changed."
+            if close_up else "The picture is the whole view of the camera."]
+    if kind == "danger":
+        share = fly.get("on_share")
+        tone = "" if share is None or 0.4 <= share <= 0.6 else "dark " if share < 0.4 else "bright "
+        seen = f"something {tone}is approaching the camera fast"
+        spot = fly.get("lplc2_hotspot")
+        if spot:
+            x, y = spot["azimuth_deg"], spot["elevation_deg"]
+            across = "" if abs(x) < CENTRE_DEG else "right" if x > 0 else "left"
+            along = "" if abs(y) < CENTRE_DEG else "upper" if y > 0 else "lower"
+            seen += f", in the {' '.join(w for w in (along, across) if w) or 'centre'} part of the view"
+    else:
+        seen = "something moved across the view"
+        x, y = fly.get("translation") or (0.0, 0.0)
+        if np.hypot(x, y) >= FLOW_MIN:
+            across, along = "right" if x > 0 else "left", "up" if y > 0 else "down"
+            big = max(abs(x), abs(y))
+            words = [w for w, v in ((along, y), (across, x)) if abs(v) >= big / 2]
+            seen += f", towards the {across}" if words == [across] else f", moving {' and '.join(words)}"
+    text.append(f"A motion sensor reports that {seen}. The sensor can be wrong: trust the picture.")
+    return " ".join(text)
 
-    def __init__(self, threshold, settle=0.0):
-        self.threshold, self.settle = threshold, settle
-        self.armed, self.peak = True, None
+
+def verdict(blind, fused, real):
+    """What the two passes say together: d1 without the fly's report (`blind` label), then with it."""
+    if real <= REAL_NO:
+        return "rejected"
+    return "confirmed" if real >= REAL_YES and blind == fused else "uncertain"
+
+
+def data_url(picture):
+    out = io.BytesIO()
+    picture.resize((256, 256)).save(out, "JPEG", quality=92)
+    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+class Trigger:
+    """An alarm on one signal. `step` returns ("on", t, v) as soon as the signal crosses `threshold`, then
+    ("peak", t, v) with the event's maximum once `settle` seconds pass without a new one (0: as soon as the signal
+    falls). It re-arms by itself `refractory` seconds after the peak, and only once the signal is below `release`."""
+
+    def __init__(self, threshold, settle=0.0, refractory=REFRACTORY_S, release=float("inf")):
+        self.threshold, self.settle, self.refractory, self.release = threshold, settle, refractory, release
+        self.rearm()
 
     def step(self, t, v):
+        if self.peak is None and not self.armed and t >= self.ready_at and v < self.release:
+            self.armed = True
         if self.armed:
-            if v >= self.threshold:
-                self.armed, self.peak = False, (t, v)
-            return None
+            if v < self.threshold:
+                return None
+            self.armed, self.peak = False, (t, v)
+            return ("on", t, v)
         if self.peak is None:
             return None
         if v >= self.peak[1]:
@@ -128,11 +189,16 @@ class Trigger:
             return None
         if t - self.peak[0] < self.settle:
             return None
-        event, self.peak = self.peak, None
+        event = ("peak", *self.peak)
+        self.hold(self.peak[0])
         return event
 
+    def hold(self, t):
+        """Drop the event under way, if any, and stay silent for the refractory time from `t`."""
+        self.armed, self.peak, self.ready_at = False, None, t + self.refractory
+
     def rearm(self):
-        self.armed, self.peak = True, None
+        self.armed, self.peak, self.ready_at = True, None, 0.0
 
 
 def crop(now, before):
@@ -161,7 +227,8 @@ def square(rgb):
 
 
 def list_cameras():
-    """The DirectShow video devices, by name, as FFmpeg lists them; empty if it cannot tell."""
+    """The video devices, by the name DirectShow opens them with: as FFmpeg lists them or, if it names none, as
+    Windows does; empty if neither can tell."""
     import av.logging
     level = av.logging.get_level()
     av.logging.set_level(av.logging.INFO)
@@ -173,24 +240,60 @@ def list_cameras():
                 pass              # FFmpeg lists the devices and then fails to open "dummy": expected
     finally:
         av.logging.set_level(level)
-    return parse_cameras(message for _, _, message in messages)
+    return parse_cameras(message for _, _, message in messages) or windows_cameras()
 
 
-def parse_cameras(lines):
-    """Video device names from FFmpeg's dshow listing: lines like '"HD Webcam" (video)', or, in older
-    FFmpeg, the names that follow 'DirectShow video devices' until the audio section."""
-    names, section = [], None
-    for line in lines:
-        line = line.strip()
-        if "DirectShow video devices" in line:
-            section = "video"
-        elif "DirectShow audio devices" in line:
-            section = "audio"
-        match = re.match(r'^"(.+)"(?:\s*\((video|audio|none)\))?', line)
-        if match and (match[2] == "video" or (match[2] is None and section == "video")):
-            if match[1] not in names:
-                names.append(match[1])
-    return names
+def parse_cameras(messages):
+    """Video device names from FFmpeg's dshow listing: '"HD Webcam" (video)', which FFmpeg logs in pieces ('"HD
+    Webcam"', ' (video', ')'), or, in older FFmpeg, the names between 'DirectShow video devices' and the audio ones."""
+    text = "".join(messages)
+    names = re.findall(r'"([^"\n]+)"\s*\([^)"]*\bvideo\b[^)"]*\)', text)
+    if not names and "DirectShow video devices" in text:
+        section = text.split("DirectShow video devices", 1)[1].split("DirectShow audio devices")[0]
+        names = [name for before, name in re.findall(r'(Alternative name\s*)?"([^"\n]+)"', section) if not before]
+    return list(dict.fromkeys(names))
+
+
+def windows_cameras():
+    """The cameras that Windows reports as working."""
+    script = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-PnpDevice -Class Camera, Image -Status OK "
+              "-ErrorAction SilentlyContinue | Sort-Object Class | ForEach-Object FriendlyName")
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, timeout=20,
+                             stdin=subprocess.DEVNULL).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return list(dict.fromkeys(line.strip() for line in out.decode("utf-8", "replace").splitlines() if line.strip()))
+
+
+class Recorder:
+    """The first RECORD_S seconds of what the fly is shown, as a video with the times the frames really came at."""
+
+    def __init__(self, path):
+        self.path, self.start, self.last = path, None, -1
+        self.file = av.open(path, "w", format="mp4")
+        self.stream = self.file.add_stream("libx264", rate=CAMERA_FPS, options={"crf": "18", "preset": "veryfast"})
+        codec = self.stream.codec_context
+        codec.width, codec.height, codec.pix_fmt, codec.time_base = SIDE, SIDE, "yuv420p", Fraction(1, 1000)
+
+    def add(self, rgb):
+        if self.file is None:
+            return
+        self.start = self.start or time.perf_counter()
+        at = max(int((time.perf_counter() - self.start) * 1000), self.last + 1)
+        if at > RECORD_S * 1000:
+            self.close()
+            return
+        frame = av.VideoFrame.from_ndarray(rgb, format="rgb24")
+        frame.pts, frame.time_base, self.last = at, Fraction(1, 1000), at
+        self.file.mux(self.stream.encode(frame))
+
+    def close(self):
+        if self.file:
+            self.file.mux(self.stream.encode())
+            self.file.close()
+            self.file = None
+            log(f"recorded {self.last / 1000:.0f} s in {self.path}")
 
 
 class Facet:
@@ -198,7 +301,9 @@ class Facet:
         self.args = args
         self.questions = {"what": {"type": "choice", "instructions": args.question, "criteria": read_labels(args)}}
         self.use = {"passage": not args.no_passage, "danger": not args.no_danger}
-        self.danger, self.passage = Trigger(args.threshold), Trigger(args.passage, SETTLE_S)
+        self.danger = Trigger(args.threshold, release=args.threshold / 2)
+        self.passage = Trigger(args.passage, SETTLE_S, PASSAGE_REST_S)
+        self.passage.hold(START_S - PASSAGE_REST_S)      # the camera and the fly first get used to the scene
         self.frames = collections.deque(maxlen=BUFFER_S * CAMERA_FPS)   # (index, rgb)
         self.captured = 0
         self.to_fly = queue.Queue()
@@ -206,15 +311,24 @@ class Facet:
         self.sent = collections.deque()   # first camera frame of each chunk sent to the fly
         self.rest = collections.deque(maxlen=BASELINE_S * FLY_FPS)
         self.recent_gf = collections.deque(maxlen=FLY_FPS // 2)
-        self.signals = collections.deque(maxlen=30)     # per chunk, 3 s: (passage excess, LPLC2 max, GF max)
-        self.alarms = collections.deque(maxlen=8)
+        self.signals = collections.deque(maxlen=150)    # per chunk, 15 s: (passage excess, LPLC2 max, GF max)
+        self.alarms = collections.deque(maxlen=60)
+        self.given = collections.deque(maxlen=40)       # the reflexes, newest first: an alarm d1 has yet to name
+        self.count = {"danger": 0, "passage": 0}
+        self.started = time.time()
+        self.arrivals = collections.deque(maxlen=60)    # when the last camera frames came
+        self.slow_told = False
+        self.brightness = 128.0           # of the camera's picture, 0-255, over the last second or so
         self.banner = None                # the last alarm, shown under the eye: {kind, since, what}
         self.layout = self.flow = self.cells = self.subtypes = None
         self.field = None                 # whole-field flow: translation, expansion, rotation; and the LPLC2 hotspot
         self.gf_history = collections.deque(maxlen=2 * FLY_FPS)   # (t, Giant Fiber), for the rise time
+        self.pending = []                 # alarms waiting for the rest of their chunk: (what, kind, t, value, id)
+        self.last_id = 0                  # alarms are numbered: a reflex and its identification share the number
+        self.printing = threading.Lock()  # JSON lines come from two threads
+        self.states = collections.deque(maxlen=30)   # (start, snapshot) of the last chunks, 3 s
         self.phase = "loading d1"
         self.fly_on = self.thinking = False
-        self.quiet_until = 0.0
         self.offered = self.skipped = 0
         self.version = 0                  # bumped on every chunk, so the screen redraws only on news
         self.chunk = {}
@@ -273,44 +387,75 @@ class Facet:
         self.phase = "starting the fly"
         self._start_fly()
         while not self.stop.is_set():
-            self._answer(*self.jobs.get())
+            job = self.jobs.get()
+            self.thinking = True
+            self._answer(*job)
+            self.thinking = not self.jobs.empty()
 
-    def _answer(self, kind, t, peak, picture, fly):
-        out = io.BytesIO()
-        picture.resize((256, 256)).save(out, "JPEG", quality=92)
-        image = "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
+    def _ask(self, images, questions, state=None):
+        """One request to d1; its answers, or None (logged) if it gave none."""
+        body = {"images": [data_url(p) for p in images], "questions": questions}
+        if state is not None:
+            body["state"] = state
         request = urllib.request.Request(self._pithos_url() + "/v1/systemone", headers={"Content-Type": "application/json"},
-                                         data=json.dumps({"images": [image], "questions": self.questions}).encode())
-        start = time.perf_counter()
+                                         data=json.dumps(body).encode())
         try:
-            answer = json.loads(urllib.request.urlopen(request, timeout=60).read())["answers"]["what"]
+            answers = json.loads(urllib.request.urlopen(request, timeout=60).read())["answers"]
+            return {name: answers[name] for name in questions}
         except (OSError, KeyError, ValueError) as error:
             log(f"d1 did not answer: {error}")
-            answer = None
+            return None
+
+    def _fuse(self, kind, picture, whole, fly, blind):
+        """The second pass of --fusion: d1 looks again, at the whole view too, knowing what the fly felt."""
+        close_up = picture.size != whole.size       # crop() gives the whole frame when little changed
+        state = describe(fly, kind, close_up)
+        answers = self._ask([whole, picture] if close_up else [whole],
+                            {**self.questions, "real": {"type": "noul", "instructions": REAL[kind]}}, state)
+        try:
+            what, real = answers["what"], float(answers["real"]["noul"])
+            return {"verdict": verdict(blind, what["choice"], real), "real": round(real, 3),
+                    "label": what["choice"], "p": round(what["confidence"], 3), "state": state}
+        except (KeyError, TypeError, ValueError):   # no answer, or not the one expected
+            return {"verdict": "unavailable", "state": state}
+
+    def _answer(self, kind, t, peak, picture, whole, fly, number=0):
+        start = time.perf_counter()
+        answers = self._ask([picture], self.questions)
+        answer = answers and answers["what"]
+        fusion = self._fuse(kind, picture, whole, fly, answer["choice"]) if answer and self.args.fusion else None
         took = time.perf_counter() - start
         stamp = datetime.now().isoformat(timespec="seconds")
-        event = {"time": stamp, "kind": kind, "signal": round(float(peak), 4), "camera_s": round(t, 2), "fly": fly}
+        event = {"event": "identified", "id": number, "time": stamp, "kind": kind, "signal": round(float(peak), 4), "camera_s": round(t, 2), "fly": fly}
         if answer:
             ranked = sorted(answer["probabilities"].items(), key=lambda kv: -kv[1])
             event["d1"] = {"label": answer["choice"], "p": round(answer["confidence"], 3),
                            "top": [[k, round(p, 3)] for k, p in ranked[:3]]}
+        if fusion:
+            event["fusion"] = fusion
         event["latency_s"] = round(took, 2)
-        self.alarms.appendleft(event)
-        self.banner = {"kind": kind, "since": time.time(),
-                       "what": f"{event['d1']['label']} {event['d1']['p']:.0%}" if answer else "no answer"}
-        if self.args.json:
-            print(json.dumps(event), flush=True)
-        if self.args.log:
-            with open(self.args.log, "a", encoding="utf-8") as f:
-                f.write(json.dumps(event) + "\n")
+        what = (f"{event['d1']['label']} {event['d1']['p']:.0%}" + (f" · {fusion['verdict']}" if fusion else "")
+                if answer else "no answer")
+        self._identified(event, what)
         if self.args.save:
             Path(self.args.save).mkdir(parents=True, exist_ok=True)
             label = event.get("d1", {}).get("label", "unknown")
             picture.save(Path(self.args.save) / f"{stamp.replace(':', '')}-{kind}-{label}.jpg", quality=90)
-        self.quiet_until = max(t, self.captured / CAMERA_FPS) + REFRACTORY_S
-        self.danger.rearm()
-        self.passage.rearm()
-        self.thinking = False
+
+    def _identified(self, event, what):
+        self.alarms.appendleft(event)
+        if self.banner is None or self.banner["id"] <= event["id"]:      # a newer alarm keeps the banner
+            self.banner = {"id": event["id"], "kind": event["kind"], "since": time.time(), "what": what}
+        self._report(event)
+
+    def _report(self, event):
+        line = json.dumps(event)
+        with self.printing:
+            if self.args.json:
+                print(line, flush=True)
+            if self.args.log:
+                with open(self.args.log, "a", encoding="utf-8") as f:
+                    f.write(line + "\n")
 
     def _start_fly(self):
         fly = subprocess.Popen([self.args.fly_python, str(HERE / "fly_stream.py"), "--serve"], cwd=HERE,
@@ -373,34 +518,47 @@ class Facet:
         time.sleep(0.2)           # let _errors collect the last lines
         why = "\n  ".join(self.fly_errors)
         self._fail(f"the fly stopped (exit code {code})" + (f":\n  {why}" if why else "")
-                   + ("" if self.fly_on else "\n  (before it was ready: check that setup.ps1 completed, README step 1)"))
+                   + ("" if self.fly_on else "\n  (before it was ready: check that setup.ps1 completed, README steps 1 and 2)"))
 
     def _motion(self, t, m):
         self.rest.append(m)
         excess = m - np.percentile(self.rest, 20)
         self.chunk["passage"] = max(self.chunk["passage"], excess)
-        if t < self.quiet_until or not self.danger.armed or not self.use["passage"]:
+        if not self.danger.armed or not self.use["passage"]:
             return                # a danger alarm under way has priority
+        self.passage.threshold = self.passage_limit()
         event = self.passage.step(t, excess)
-        if event and max(self.recent_gf, default=0.0) < self.args.threshold / 2:
-            self._alarm("passage", *event)
+        if event and event[0] == "peak" and max(self.recent_gf, default=0.0) < self.args.threshold / 2:
+            # Only now is it known that nothing is approaching: the reflex and the picture for d1 go together.
+            self.last_id += 1
+            self.pending += [("reflex", "passage", *event[1:], self.last_id), ("look", "passage", *event[1:], self.last_id)]
 
     def _giant_fiber(self, t, v):
         self.recent_gf.append(v)
         self.gf_history.append((t, v))
-        if t < self.quiet_until or not self.use["danger"]:
+        if not self.use["danger"]:
             return
         event = self.danger.step(t, v)
-        if event:
-            self._alarm("danger", *event)
+        if event and event[0] == "on":
+            self.passage.hold(t)              # what is passing is what is approaching
+            self.last_id += 1
+            self.pending.append(("reflex", "danger", *event[1:], self.last_id))
+        elif event:
+            self.pending.append(("look", "danger", *event[1:], self.last_id))
 
     def _chunk_done(self):
         self.signals.append((self.chunk["passage"], float(self.cells.max()), self.chunk["gf"]))
         self.field = self._field()
+        self.states.append((self.chunk["start"], self.snapshot()))
+        alarms, self.pending = self.pending, []   # raised by this chunk's first lines, before its T4/T5 and LPLC2
+        for what, *alarm in alarms:
+            (self._reflex if what == "reflex" else self._look)(*alarm)
         self.version += 1
         if self.args.json and self.args.stream:
-            print(json.dumps({"camera_s": round(self.chunk["start"], 2), "passage": round(self.chunk["passage"], 4),
-                              "giant_fiber": round(self.chunk["gf"], 4), **self.snapshot()}), flush=True)
+            line = json.dumps({"camera_s": round(self.chunk["start"], 2), "passage": round(self.chunk["passage"], 4),
+                               "giant_fiber": round(self.chunk["gf"], 4), **self.snapshot()})
+            with self.printing:
+                print(line, flush=True)
 
     def _field(self):
         """Whole-field flow over the 721 columns, as wide-field cells would sum it: mean translation, and the
@@ -430,35 +588,69 @@ class Facet:
                 "on_share": round(float(self.subtypes[:4].sum()) / total, 3) if total > 0 else None,
                 **self.field}
 
+    def _state_at(self, t):
+        """The fly's state in the 100 ms that hold time `t` (an alarm's peak, up to SETTLE_S ago)."""
+        held = [state for start, state in self.states if start <= t]
+        return dict(held[-1]) if held else self.snapshot()
+
     def _rise_ms(self, t_peak):
         """Time the Giant Fiber took to climb from a tenth of the threshold to its peak."""
         low = [t for t, v in self.gf_history if t <= t_peak and v < self.args.threshold / 10]
         return round(1000 * (t_peak - low[-1])) if low else None
 
-    def _alarm(self, kind, t, peak):
+    def _reflex(self, kind, t, value, number):
+        """The alarm itself, at once: d1 has not seen anything yet. `delay_s` is how long ago the camera saw it."""
+        event = {"event": "reflex", "id": number, "time": datetime.now().isoformat(timespec="milliseconds"),
+                 "kind": kind, "signal": round(float(value), 4), "camera_s": round(t, 2),
+                 "delay_s": round((self.captured - t * CAMERA_FPS) / (self.fps() or CAMERA_FPS), 2),
+                 "camera_fps": round(self.fps(), 1), "brightness": round(self.brightness), "fly": self._state_at(t)}
+        self.given.appendleft(event)
+        self.count[kind] += 1
+        self.banner = {"id": number, "kind": kind, "since": time.time(), "what": None}
+        self._report(event)
+
+    def _look(self, kind, t, peak, number):
+        """Hand d1 the picture at the alarm's peak. d1 takes one at a time and one more can wait; a new alarm takes
+        the waiting one's place, unless that would trade a danger for a passage."""
         at = int(t * CAMERA_FPS)
         now = [rgb for i, rgb in self.frames if i <= at]
         before = [rgb for i, rgb in self.frames if i <= at - CAMERA_FPS]
         if not now:
             return
-        fly = self.snapshot()
+        fly = self._state_at(t)
         if kind == "danger":
             fly["giant_fiber_rise_ms"] = self._rise_ms(t)
+        job = (kind, t, peak, crop(now[-1], before[-1] if before else now[0]), Image.fromarray(now[-1]), fly, number)
+        left_out = None
         try:
-            self.jobs.put_nowait((kind, t, peak, crop(now[-1], before[-1] if before else now[0]), fly))
-            self.thinking = True
-            self.banner = {"kind": kind, "since": time.time(), "what": None}
-        except queue.Full:
+            left_out = self.jobs.get_nowait()
+            if left_out[0] == "danger" and kind == "passage":
+                job, left_out = left_out, job
+        except queue.Empty:
             pass
+        self.jobs.put_nowait(job)             # this thread is the only one that puts: there is room
+        self.thinking = True
+        if left_out:
+            kind, t, peak, _, _, fly, number = left_out
+            self._identified({"event": "identified", "id": number, "time": datetime.now().isoformat(timespec="seconds"),
+                              "kind": kind, "signal": round(float(peak), 4), "camera_s": round(t, 2), "fly": fly,
+                              "d1_busy": True, "latency_s": 0.0}, "d1 busy")
 
     # -- the camera ---------------------------------------------------------
-    def _capture(self):
+    def _open(self):
+        """The camera, or the --video file; None (reported) if it cannot be opened."""
+        if self.args.video:
+            try:
+                return av.open(self.args.video)
+            except (OSError, av.error.FFmpegError) as error:
+                self._fail(f"cannot open the video '{self.args.video}': {error}")
+                return None
         name = self.args.camera
         if name is None:
             found = list_cameras()
             if not found:
                 self._fail("no camera found; name one with --camera (python facet.py --list-cameras)")
-                return
+                return None
             name = found[0]
             log(f"camera: {name}" + (f" (others: {', '.join(found[1:])}; choose with --camera)" if found[1:] else ""))
         camera = None
@@ -473,20 +665,66 @@ class Facet:
             found = list_cameras()
             self._fail(f"cannot open the camera '{name}': {last}"
                        + (f"\n  cameras found: {', '.join(found)}" if found else ""))
+            return None
+        return camera
+
+    def _pictures(self, camera):
+        """The frames; a video file starts when the fly is ready, plays at 30 a second and then ends the program."""
+        if not self.args.video:
+            yield from camera.decode(video=0)
+            return
+        while not self.fly_on and not self.stop.is_set():
+            time.sleep(0.05)
+        start, shown = time.perf_counter(), 0
+        for frame in camera.decode(video=0):
+            if frame.time * CAMERA_FPS + 1e-6 < shown:           # a faster video: some frames are left out
+                continue
+            while shown <= frame.time * CAMERA_FPS + 1e-6:       # a slower one: some are repeated
+                time.sleep(max(0.0, start + shown / CAMERA_FPS - time.perf_counter()))
+                shown += 1
+                yield frame
+        time.sleep(1.0)
+        while self.thinking and not self.stop.is_set():
+            time.sleep(0.1)
+        self.close()
+
+    def fps(self):
+        """The frames a second that the camera really gives, over the last 60; 0 until there are a few."""
+        times = list(self.arrivals)
+        return (len(times) - 1) / (times[-1] - times[0]) if len(times) > 10 and times[-1] > times[0] else 0.0
+
+    def passage_limit(self):
+        """The fly gets every picture at the same mean brightness, so in the dark the camera's noise grows with it and
+        looks like motion. Under DARK the limit rises in proportion. Danger keeps its own: noise hardly reaches it, and
+        a dimmer picture would hide real approaches."""
+        return self.args.passage * max(1.0, DARK / max(self.brightness, 2.0))
+
+    def _capture(self):
+        recorder = Recorder(self.args.record) if self.args.record else None
+        camera = self._open()
+        if camera is None:
             return
         gray = []
         weights = np.array([0.299, 0.587, 0.114], np.float32)
-        for frame in camera.decode(video=0):
+        for frame in self._pictures(camera):
             if self.stop.is_set():
                 break
             rgb = square(frame.to_ndarray(format="rgb24"))
+            self.arrivals.append(time.perf_counter())
+            if len(self.arrivals) == 60 and self.fps() < SLOW_FPS and not self.slow_told:
+                self.slow_told = True
+                log(f"the camera gives {self.fps():.0f} pictures a second instead of {CAMERA_FPS}: often there is too little "
+                    "light. Motion looks faster than it is to the fly, and alarms are less reliable")
+            if recorder:
+                recorder.add(rgb)
             self.frames.append((self.captured, rgb))
             self.captured += 1
             gray.append((rgb @ weights).astype(np.uint8))
+            self.brightness += (float(gray[-1].mean()) - self.brightness) / min(self.captured, 10)
             if len(gray) == CHUNK:
-                # While d1 looks the fly closes its eyes; when it is still busy, this 100 ms is skipped,
-                # so it never falls behind the camera.
-                if self.fly_on and not self.thinking:
+                # The fly keeps watching while d1 looks: it runs on the CPU, d1 on the GPU. When it is still busy,
+                # this 100 ms is skipped, so it never falls behind the camera.
+                if self.fly_on:
                     if self.to_fly.qsize():
                         self.skipped += 1
                     else:
@@ -494,34 +732,85 @@ class Facet:
                         self.to_fly.put(np.stack(gray).tobytes())
                     self.offered += 1
                 gray = []
+        if recorder:
+            recorder.close()
         camera.close()
 
 
 # -- the terminal -----------------------------------------------------------
-BLOCKS = "▁▂▃▄▅▆▇█"
-PANEL_WIDTH = 58                       # characters the side panel needs
-GAP = 6                                # between the eye and the panel
-BLACK = "\x1b[0;48;2;0;0;0m"           # every reset returns to a black background, whatever the terminal theme
-RESET, DIM, BOLD = BLACK, "\x1b[2m", "\x1b[1m"
-RED, CYAN, YELLOW, GREEN, GREY = "\x1b[38;5;203m", "\x1b[38;5;81m", "\x1b[38;5;221m", "\x1b[38;5;78m", "\x1b[38;5;244m"
+BLOCKS = " ▁▂▃▄▅▆▇█"
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+BANNER_S = 3.0                         # how long the last alarm stays in the status bar
+
+
+def fg(r, g, b):
+    return f"\x1b[38;2;{r};{g};{b}m"
+
+
+def bg(r, g, b):
+    return f"\x1b[48;2;{r};{g};{b}m"
+
+
+# One neutral scale and four colours, each with one meaning: red danger, blue passage, amber ON, teal OFF.
+GROUND = (12, 14, 18)                  # every reset returns to it, whatever the terminal's theme
+RESET, BOLD = "\x1b[0m" + bg(*GROUND) + fg(214, 218, 224), "\x1b[1m"
+INK, SOFT, FAINT, LINE = fg(240, 242, 245), fg(150, 157, 168), fg(98, 105, 117), fg(52, 58, 69)
+RED, BLUE, AMBER, TEAL, GREEN = fg(240, 98, 98), fg(104, 170, 245), fg(232, 184, 84), fg(84, 200, 190), fg(110, 196, 132)
+BARS = {"danger": bg(158, 34, 40), "passage": bg(26, 66, 116), None: bg(24, 28, 36)}
+KIND = {"danger": RED, "passage": BLUE}
+
+
+def seen(text):
+    """How many characters of `text` show."""
+    return len(ANSI.sub("", text))
+
+
+def clip(text, width):
+    """`text` cut to `width` visible characters, its colours kept."""
+    if seen(text) <= width:
+        return text
+    out, left, at = [], width - 1, 0
+    for code in ANSI.finditer(text):
+        part = text[at:code.start()]
+        out += [part[:left], code.group()]
+        left -= len(part[:left])
+        at = code.end()
+    return "".join(out) + text[at:][:left] + "…" + RESET
+
+
+def row(left, width, right=""):
+    """`left` and `right` at the two ends of `width` characters; the left one is cut if they do not fit."""
+    left = clip(left, max(width - seen(right) - (1 if right else 0), 0))
+    return left + " " * max(width - seen(left) - seen(right), 0) + right
+
+
+def box(title, rows, width, height, right=""):
+    """A titled frame, exactly `width` x `height` characters."""
+    inner = width - 4
+    top = f"{LINE}┌─ {RESET}{SOFT}{BOLD}{title}{RESET} "
+    tail = f" {right}{RESET}{LINE} ─┐{RESET}" if right else f"{LINE}┐{RESET}"
+    top += LINE + "─" * max(width - seen(top) - seen(tail), 0) + tail
+    rows = (list(rows) + [""] * height)[:height - 2]
+    return [top] + [f"{LINE}│{RESET} {row(r, inner)}{RESET} {LINE}│{RESET}" for r in rows] \
+        + [f"{LINE}└{'─' * (width - 2)}┘{RESET}"]
 
 
 def hue_rgb(hue, value):
-    """HSV with full saturation to RGB, hue in degrees, value 0-1."""
+    """HSV to RGB, hue in degrees, value 0-1; a little less than full saturation, easier on the eyes."""
     h = (hue % 360) / 60
     x = 1 - abs(h % 2 - 1)
-    r, g, b = [(1, x, 0), (x, 1, 0), (0, 1, x), (0, x, 1), (x, 0, 1), (1, 0, x)][int(h) % 6]
-    return r * value, g * value, b * value
+    rgb = [(1, x, 0), (x, 1, 0), (0, 1, x), (0, x, 1), (x, 0, 1), (1, 0, x)][int(h) % 6]
+    return tuple((0.18 + 0.82 * c) * value for c in rgb)
 
 
 class Screen:
     """The eye as half-block characters, one pixel per column of the compound eye.
 
-    Small (default): each column is one character wide and one half-block tall, 31 x 16 characters;
-    rows of the hexagonal lattice that sit half a step apart share a pixel row. Large: two characters
-    wide and two half-blocks tall, 62 x 31, so neighbouring columns keep their half-step offset."""
+    Small: each column is one character wide and one half-block tall, 31 x 16 characters; rows of the hexagonal
+    lattice that sit half a step apart share a pixel row. Large: two characters wide and two half-blocks tall,
+    62 x 31, so neighbouring columns keep their half-step offset."""
 
-    BASE = (28, 33, 44)
+    BASE = (30, 35, 45)
 
     def __init__(self, layout, large=False):
         xy = np.array(layout["xy"])
@@ -548,7 +837,7 @@ class Screen:
         if cells is not None:
             glow = np.sqrt(np.clip(cells / LPLC2_FULL, 0, 1))
             for col, g in zip(self.lplc2, glow):
-                base = 70 if g < 0.05 else 70 + 185 * g          # LPLC2 centres always faintly visible
+                base = 62 if g < 0.05 else 62 + 193 * g          # LPLC2 centres always faintly visible
                 colours[col] = np.maximum(colours[col], base)
         rgb = colours.astype(np.int16)
         pixels[self.k, self.v] = rgb
@@ -560,14 +849,13 @@ class Screen:
             for c in range(self.width):
                 top, bottom = pixels[r, c], pixels[r + 1, c]
                 if top[0] < 0 and bottom[0] < 0:
-                    glyph, code = " ", BLACK
+                    glyph, code = " ", RESET
                 elif bottom[0] < 0:
-                    glyph, code = "▀", f"{BLACK}\x1b[38;2;{top[0]};{top[1]};{top[2]}m"
+                    glyph, code = "▀", RESET + fg(*top)
                 elif top[0] < 0:
-                    glyph, code = "▄", f"{BLACK}\x1b[38;2;{bottom[0]};{bottom[1]};{bottom[2]}m"
+                    glyph, code = "▄", RESET + fg(*bottom)
                 else:
-                    glyph = "▀"
-                    code = f"\x1b[38;2;{top[0]};{top[1]};{top[2]};48;2;{bottom[0]};{bottom[1]};{bottom[2]}m"
+                    glyph, code = "▀", fg(*top) + bg(*bottom)
                 if code != last:
                     parts.append(code)
                     last = code
@@ -576,7 +864,6 @@ class Screen:
         return lines
 
 
-ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # The Pandora mark (pithos.svg) rendered at 13 x 12 pixels; the narrow second eye, too thin to survive the
 # reduction, is carved back where the vector drawing has it (column 11, rows 3-5).
 LOGO = [
@@ -587,179 +874,233 @@ LOGO = [
     ".#######..###", "############.",
     ".##########..", "......####...",
 ]
-LOGO_FG = "\x1b[38;2;236;236;236m"
 
 
-def header(compact):
-    """The Pandora mark with the lab's name, or one line when the window is short."""
-    title = [f"{BOLD}Pandora Lab{RESET}", f"{BOLD}facet{RESET} {GREY}· a fly's eye, live{RESET}",
-             f"{GREY}FlyVis on CUDA · d1-2B on Pithos{RESET}"]
-    if compact:
-        return [f"{BOLD}Pandora Lab{RESET} {GREY}·{RESET} {BOLD}facet{RESET} {GREY}· a fly's eye, live{RESET}"]
-    rows = []
-    for r in range(len(LOGO) // 2):
-        cells = "".join("█" if top == bot == "#" else "▀" if top == "#" else "▄" if bot == "#" else " "
-                        for top, bot in zip(LOGO[2 * r], LOGO[2 * r + 1]))
-        text = title[r - 2] if 2 <= r < 2 + len(title) else ""
-        rows.append(LOGO_FG + cells + BLACK + "   " + text)
+def middle(text, width):
+    gap = max(width - seen(text), 0)
+    return " " * (gap // 2) + text + " " * (gap - gap // 2)
+
+
+def loading(f, width, height):
+    """The mark and what is being loaded, until the fly sees."""
+    mark = [INK + "".join("█" if a == b == "#" else "▀" if a == "#" else "▄" if b == "#" else " "
+                          for a, b in zip(LOGO[i], LOGO[i + 1])) + RESET for i in range(0, len(LOGO), 2)]
+    steps, now = ("loading d1", "starting the fly"), f.phase
+    done = steps.index(now) if now in steps else 0
+    names = ("d1-2B, the model that names things", "FlyVis, 45,669 neurons")
+    dots = "." * (1 + int(time.time() * 2) % 3)
+    lines = [f"{GREEN}✓{RESET} {SOFT}{n}{RESET}" if i < done else f"{INK}›{RESET} {INK}{n}{dots:3s}{RESET}" if i == done
+             else f"{FAINT}· {n}{RESET}" for i, n in enumerate(names)]
+    widest = max(seen(line) for line in lines)
+    lines = mark + ["", f"{INK}{BOLD}facet{RESET}  {SOFT}a fly's eye, live{RESET}", ""] + [row(line, widest) for line in lines]
+    lines = [clip(middle(line, width), width) for line in lines][:height]
+    above = (height - len(lines)) // 2
+    return [""] * above + lines + [""] * (height - len(lines) - above)
+
+
+def level(v, threshold):
+    """0-1 with the threshold half way up, whatever the size of the signal."""
+    return max(v, 0.0) / (max(v, 0.0) + threshold)
+
+
+def plot(levels, width, colour, limit=False):
+    """The newest `width` levels (0-1) as columns two characters tall; with `limit`, the half over it in red."""
+    levels = [0.0] * (width - len(levels)) + list(levels)[-width:]
+    upper, lower = [], []
+    for v in levels:
+        eighths = int(round(np.clip(v, 0, 1) * 16))
+        upper.append(BLOCKS[max(eighths - 8, 0)])
+        lower.append(BLOCKS[max(min(eighths, 8), 1)])           # a line at the bottom even at rest
+    return (RED if limit else colour) + "".join(upper) + RESET, colour + "".join(lower) + RESET
+
+
+def signals(f, width, airy=False):
+    """The three signals, two rows each (`airy`: with an empty one between them): motion and
+    the Giant Fiber cross their limit half way up."""
+    history = list(f.signals)
+    now = history[-1] if history else (0.0, 0.0, 0.0)
+    active = int((f.cells > LPLC2_ACTIVE).sum()) if f.cells is not None else 0
+    a, limit = f.args, f.passage_limit()
+    table = [
+        ("Motion", "T4/T5", BLUE, [level(s[0], limit) for s in history], True, max(now[0], 0),
+         "{:.3f}", limit, "passage"),
+        ("Looming", "LPLC2", SOFT, [s[1] / LPLC2_FULL for s in history], False, active, "{} / 37", None, None),
+        ("Escape", "Giant Fiber", AMBER, [level(s[2], a.threshold) for s in history], True, max(now[2], 0),
+         "{:.2f}", a.threshold, "danger"),
+    ]
+    rows, wide = [], max(width - 13 - 14, 8)
+    for name, cells, colour, levels, limited, value, form, limit, kind in table:
+        upper, lower = plot(levels, wide, colour, limited)
+        over = limit is not None and value >= limit
+        off = kind and not f.use[kind]
+        shown = f"{RED + BOLD if over else INK}{form.format(value)}{RESET}"
+        note = FAINT + ("alarm off" if off else "cells" if limit is None else f"limit {limit:.2g}") + RESET
+        rows += [""] * bool(airy and rows)
+        rows += [f"{INK}{name:13s}{RESET}{upper}" + row("", 14 - seen(shown)) + shown,
+                 f"{FAINT}{cells:13s}{RESET}{lower}" + row("", 14 - seen(note)) + note]
     return rows
-BANNER_S = 3.0                         # how long the last alarm stays under the eye
-
-
-def centred(text, width):
-    """`text` centred in `width` visible characters, on black."""
-    gap = max(width - len(ANSI.sub("", text)), 0)
-    return BLACK + " " * (gap // 2) + text + BLACK + " " * (gap - gap // 2)
-
-
-def legend():
-    """Arrows coloured as the eye colours motion in that direction (x right, y up)."""
-    out = []
-    for arrow, hue in (("→", 0), ("↑", 90), ("←", 180), ("↓", 270)):
-        r, g, b = (int(255 * c) for c in hue_rgb(hue, 1.0))
-        out.append(f"\x1b[38;2;{r};{g};{b}m{arrow}")
-    return " ".join(out) + RESET
-
-
-def banner(f):
-    b = f.banner
-    if not b or (b["what"] is not None and time.time() - b["since"] > BANNER_S):
-        return ""
-    colour = RED if b["kind"] == "danger" else CYAN
-    return f"{BOLD}{colour}{b['kind'].upper()}{RESET} → {BOLD}{b['what'] or 'd1 looking…'}{RESET}"
-
-
-def spark(values, full, threshold=None):
-    out = []
-    for v in values:
-        level = int(np.clip(v / full, 0, 1) * (len(BLOCKS) - 1))
-        colour = RED if threshold is not None and v >= threshold else GREY
-        out.append(colour + BLOCKS[level])
-    return "".join(out) + RESET
 
 
 ARROWS = "→↗↑↖←↙↓↘"
-
-
-def fit(text, width):
-    return text if len(text) <= width else text[:width - 1] + "…"
 
 
 def arrow(angle):
     return ARROWS[int(round(angle / 45)) % 8]
 
 
-def science(f):
+def circuit(f):
     """T4 (ON) and T5 (OFF) by preferred direction, the whole-field flow and where LPLC2 is most active."""
     if f.subtypes is None or f.field is None:
-        return [f"{GREY}T4/T5, flow and LPLC2 appear when the fly starts{RESET}"]
+        return [f"{FAINT}waiting for the fly{RESET}"]
     pref = f.layout["preferred"]
 
-    def family(name, colour, idx):
+    def family(name, what, colour, idx):
         cells = []
-        for i in sorted(idx, key=lambda i: pref[i] % 360):
-            level = np.clip((f.subtypes[i] - SUBTYPE_NOISE) / (SUBTYPE_FULL - SUBTYPE_NOISE), 0, 1)
-            cells.append(f"{arrow(pref[i])}{(colour if level > 0 else GREY)}{BLOCKS[int(level * 7)]}{RESET}")
-        return f"{name} " + " ".join(cells)
+        for i in sorted(idx, key=lambda i: round(pref[i] / 45) % 8):
+            v = np.clip((f.subtypes[i] - SUBTYPE_NOISE) / (SUBTYPE_FULL - SUBTYPE_NOISE), 0, 1)
+            cells.append(f"{SOFT}{arrow(pref[i])}{RESET} {colour if v > 0 else LINE}{BLOCKS[1 + int(v * 7)] * 2}{RESET}")
+        return f"{INK}{name}{RESET} {FAINT}{what:4s}{RESET} " + "  ".join(cells)
 
-    fl = f.field
-    tx, ty = fl["translation"]
+    field = f.field
+    tx, ty = field["translation"]
     size = float(np.hypot(tx, ty))
-    move = f"{arrow(np.degrees(np.arctan2(ty, tx)))} {size:.2f}" if size > 0.05 else f"{GREY}still{RESET}"
-    on = f.subtypes[:4].sum() / max(float(f.subtypes.sum()), 1e-9)
-    spot = fl["lplc2_hotspot"]
-    where = (f"az {spot['azimuth_deg']:+.0f}° el {spot['elevation_deg']:+.0f}°" if spot else f"{GREY}none{RESET}")
-    return [
-        family(f"{BOLD}T4{RESET} {GREY}ON {RESET}", YELLOW, range(4)) + "    "
-        + family(f"{BOLD}T5{RESET} {GREY}OFF{RESET}", CYAN, range(4, 8)),
-        f"{GREY}ON share{RESET} {on:.0%}   {GREY}whole field{RESET} {move}  "
-        f"{GREY}exp{RESET} {fl['expansion']:+.2f}  {GREY}rot{RESET} {fl['rotation']:+.2f}",
-        f"{GREY}LPLC2 hotspot{RESET} {where}",
-    ]
+    move = f"{INK}{arrow(np.degrees(np.arctan2(ty, tx)))} {size:.2f}{RESET}" if size > 0.05 else f"{FAINT}still{RESET}"
+    spot = field["lplc2_hotspot"]
+    where = (f"{INK}{spot['azimuth_deg']:+.0f}° {spot['elevation_deg']:+.0f}°{RESET}" if spot else f"{FAINT}none{RESET}")
+    return [family("T4", "ON", AMBER, range(4)), family("T5", "OFF", TEAL, range(4, 8)),
+            f"{FAINT}Flow{RESET}    {move}", f"{FAINT}Looming{RESET} {where}"]
 
 
-def panel(f):
-    signals = list(f.signals)
-    passage, lplc2, gf = ([s[i] for s in signals] for i in range(3)) if signals else ([], [], [])
-    on = lambda key: f"{GREEN}●{RESET}" if f.use[key] else f"{GREY}○{RESET}"
+def alarms(f, width, height):
+    """The log, newest first: when, what kind, how strong, what d1 says it is and how sure it is."""
+    if not f.given:
+        return [f"{FAINT}Nothing yet. Move a hand towards the camera.{RESET}"]
+    named = {a["id"]: a for a in list(f.alarms)}
+    wide = width >= 62
+    bar = 10 if wide else 0
+    rows = [FAINT + "Time      Alarm    " + ("Signal   " if wide else "") + "Object" + RESET]
+    for g in list(f.given)[:height - 1]:
+        a = named.get(g["id"])
+        if a is None:
+            what, right = f"{SOFT}identifying…{RESET}", ""
+        elif "d1" in a:
+            p = a["d1"]["p"]
+            what = f"{INK}{BOLD}{a['d1']['label']}{RESET}"
+            if "verdict" in a.get("fusion", {}):
+                what += f" {FAINT}{a['fusion']['verdict']}{RESET}"
+            full = int(round(p * bar))
+            right = (f"{SOFT}{'━' * full}{LINE}{'━' * (bar - full)}{RESET} {INK}{p:4.0%}{RESET} "
+                     f"{FAINT}{a['latency_s']:4.1f} s{RESET}")
+        else:
+            what, right = f"{FAINT}{'not named, d1 was busy' if 'd1_busy' in a else 'no answer'}{RESET}", ""
+        signal = f"{SOFT}{(a or g)['signal']:<9.3f}{RESET}" if wide else ""
+        when = f"{SOFT}{g['time'][11:19]}{RESET}  {KIND[g['kind']]}{g['kind'].capitalize():9s}{RESET}"
+        rows.append(row(when + signal + what, width, right))
+    return rows
+
+
+def status(f, width):
+    """The bar that says it all: nothing, a passage or a danger, and what it is as soon as d1 knows."""
+    b = f.banner
+    if b and b["what"] is not None and time.time() - b["since"] > BANNER_S:
+        b = None
+    kind = b and b["kind"]
+    text = "Watching" if not b else ("▲  DANGER" if kind == "danger" else "●  PASSAGE")
+    what = "" if not b else b["what"] or "identifying…"
+    paint = BARS[kind] + (fg(255, 255, 255) if b else SOFT)
+    left = f"  {BOLD}{text}\x1b[22m   {what}"
+    return paint + row(left, width).replace(RESET, paint) + RESET
+
+
+def compose(f, screens, columns, lines, large=None):
+    """The whole window, `lines` rows of `columns` characters. `screens` caches the small and large eye. The parts
+    that do not fit are left out: first the circuit, then the log; a narrow window stacks them."""
+    if f.layout is None or f.flow is None:
+        return loading(f, columns, lines)
+    for size in (False, True):
+        screens.setdefault(size, Screen(f.layout, size))
+    body = lines - 5                                            # title, status bar, keys and two empty rows
+    side_by_side = columns >= 84
+    if large is None:
+        large = side_by_side and columns >= 66 + 1 + 60 and body >= 35
+    screen = screens[large]
+    eye_width = max(screen.width * screen.cell + 4, 38)
+    eye = [middle(r, eye_width - 4) for r in screen.eye(f.flow, f.cells)]
+    legend = "  ".join(f"{fg(*(int(255 * c) for c in hue_rgb(h, 1.0)))}{a}{RESET} {FAINT}{n}{RESET}"
+                       for a, n, h in (("→", "right", 0), ("↑", "up", 90), ("←", "left", 180), ("↓", "down", 270)))
+
+    def eye_box(height):
+        gap = [""] if height >= len(eye) + 4 else []
+        return box("Eye", eye + gap + [middle(legend, eye_width - 4)], eye_width, height, f"{FAINT}721 columns")
+
+    total = f"{RED}{f.count['danger']}{FAINT} danger  {BLUE}{f.count['passage']}{FAINT} passage"
     skipped = f.skipped / f.offered if f.offered else 0
-    phase = "d1 looking" if f.thinking else f.phase
-    lines = [
-        f"{GREY}status{RESET}  {phase}   {GREY}skipped{RESET} {skipped:.0%}",
-        f"{GREY}keys{RESET}    [p] passage {on('passage')}  [d] danger {on('danger')}  [q] quit",
-        f"{GREY}d1 picks{RESET} {fit(', '.join(f.questions['what']['criteria']), PANEL_WIDTH - 9)}",
-        "",
-        f"{CYAN}T4/T5 {RESET} {spark(passage, f.args.passage * 3, f.args.passage)}  "
-        f"{(passage or [0])[-1]:+.3f} / {f.args.passage}",
-        f"{'LPLC2':6s} {spark(lplc2, LPLC2_FULL)}  "
-        f"{int((f.cells > LPLC2_ACTIVE).sum()) if f.cells is not None else 0}/37 active",
-        f"{YELLOW}GF    {RESET} {spark(gf, f.args.threshold * 2, f.args.threshold)}  "
-        f"{(gf or [0])[-1]:.2f} / {f.args.threshold}",
-        "",
-        *science(f),
-        "",
-    ]
-    for a in list(f.alarms)[:6]:
-        colour = RED if a["kind"] == "danger" else CYAN
-        what = f"{a['d1']['label']} {a['d1']['p']:.0%}" if "d1" in a else "no answer"
-        lines.append(f"{a['time'][11:]}  {colour}{a['kind']:7s}{RESET} {a['signal']:.3f}  → {BOLD}{what}{RESET}"
-                     f" {GREY}{a['latency_s']:.1f} s{RESET}")
-    return lines
+    clock = int(time.time() - f.started)
+    fps = f.fps()
+    late = f"{AMBER if skipped > 0.05 else FAINT}skipped {skipped:.0%}{RESET}"
+    if fps:
+        slow, dark = fps < SLOW_FPS, f.brightness < DARK
+        note = " too dark" if dark else " (more light?)" if slow and columns >= 100 else ""
+        late = (f"{AMBER if slow or dark else FAINT}camera {fps:.0f} fps{note}{RESET}"
+                + (f"   {late}" if columns >= 64 else ""))
+    name = f" {INK}{BOLD}facet{RESET}" + (f"  {SOFT}a fly's eye, live{RESET}" if columns >= 50 else "") \
+        + (f"  {FAINT}Pandora Lab{RESET}" if columns >= 64 else "")
+    title = row(name, columns,
+                f"{late}   {FAINT}{clock // 3600:02d}:{clock // 60 % 60:02d}:{clock % 60:02d}{RESET} ")
+    key = lambda k, name, on=None: (f"{INK}{BOLD}{k}{RESET} {SOFT}{name}{RESET}"                                    # noqa: E731
+                                    + ("" if on is None else f" {GREEN}on{RESET}" if on else f" {FAINT}off{RESET}"))
+    keys = row(" " + "    ".join([key("D", "danger", f.use["danger"]), key("P", "passage", f.use["passage"]), key("Q", "quit")]),
+               columns, f"{FAINT}d1 looks for {len(f.questions['what']['criteria'])} things{RESET} " if columns >= 70 else "")
+    if side_by_side:
+        width = columns - eye_width - 1
+        lower = 6 if body >= len(eye) + 3 + 6 else 0
+        left = eye_box(body - lower) + (box("Circuit", circuit(f), eye_width, lower) if lower else [])
+        airy = body >= 22
+        upper = 10 if airy else 8 if body >= 8 + 4 else body
+        right = box("Signals", signals(f, width - 4, airy), width, upper)
+        if body > upper:
+            right += box("Alarms", alarms(f, width - 4, body - upper - 2), width, body - upper, total)
+        rows = [a + " " + b for a, b in zip(left, right)]
+    else:
+        width, rows = columns, []
+        if body >= len(eye) + 3:
+            rows = [middle(r, columns) for r in eye_box(len(eye) + 3)]
+        if body - len(rows) >= 8:
+            rows += box("Signals", signals(f, width - 4), width, 8)
+        if body - len(rows) >= 4:
+            height = body - len(rows)
+            rows += box("Alarms", alarms(f, width - 4, height - 2), width, height, total)
+    rows = (rows + [""] * body)[:body]
+    return [clip(r, columns) for r in ([title, status(f, columns), ""] + rows + ["", keys])[:lines]]
 
 
-def terminal(f, large=False):
+def terminal(f, large=None):
     import msvcrt
 
     os.system("")                         # turns on ANSI escape codes in the Windows console
-    # Alternate screen, no cursor, no line wrapping (a narrow window cuts lines instead of breaking the eye),
-    # black background.
-    sys.stdout.write("\x1b[?1049h\x1b[?25l\x1b[?7l" + BLACK + "\x1b[2J")
-    screen, shown, last, size = None, -1, 0.0, None
+    # Alternate screen, no cursor, no line wrapping (a narrow window cuts lines instead of breaking the eye).
+    sys.stdout.write("\x1b[?1049h\x1b[?25l\x1b[?7l" + RESET + "\x1b[2J")
+    screens, shown, last, size = {}, -1, 0.0, None
     try:
         while not f.stop.is_set():
             while msvcrt.kbhit():
                 key = msvcrt.getwch().lower()
                 if key == "q":
                     return
-                if key in "pd":
+                if key in ("p", "d"):
                     name = "passage" if key == "p" else "danger"
                     f.use[name] = not f.use[name]
                     f.danger.rearm()
                     f.passage.rearm()
                     shown = -1
-            if screen is None and f.layout:
-                screen = Screen(f.layout, large)
             columns, lines = os.get_terminal_size()
             if size != (columns, lines):  # the window was resized: clear what the old layout left
                 size, shown = (columns, lines), -1
-                sys.stdout.write(BLACK + "\x1b[2J")
-            if (f.version != shown or time.time() - last > 0.5) and time.time() - last > 0.12:
+                sys.stdout.write(RESET + "\x1b[2J")
+            if (f.version != shown or time.time() - last > 0.5) and time.time() - last > 0.08:
                 shown, last = f.version, time.time()
-                width = max(screen.width * screen.cell if screen else 0, 26)
-                eye = screen.eye(f.flow, f.cells) if screen else [f"{GREY}{f.phase}…{RESET}"]
-                eye = [centred(r, width) for r in eye]
-                eye += [centred("", width), centred(legend(), width), centred("", width), centred(banner(f), width)]
-                side = panel(f)
-                wide = columns >= width + GAP + PANEL_WIDTH
-                tall = lines >= max(len(eye), len(LOGO) // 2 + 1 + len(side)) + 2 if wide \
-                    else lines >= len(LOGO) // 2 + 2 + len(eye) + 1 + len(side) + 2
-                head = header(compact=not tall)
-                if wide:                                    # side by side, the mark on top of the panel
-                    side = head + [""] + side
-                    content = width + GAP + PANEL_WIDTH
-                    top = (len(side) - len(eye)) // 2       # the eye centred on the panel's height
-                    eye = [BLACK + " " * width] * max(top, 0) + eye
-                    rows = [(eye[i] if i < len(eye) else BLACK + " " * width) + BLACK + " " * GAP
-                            + (side[i] if i < len(side) else "") for i in range(max(len(eye), len(side)))]
-                else:                                       # narrow window: the panel goes below the eye
-                    content = max(width, PANEL_WIDTH)
-                    indent = BLACK + " " * ((content - width) // 2)
-                    rows = head + [""] + [indent + r for r in eye] + [""] + side
-                left = BLACK + " " * max(1, (columns - content) // 2)
-                rows = [left + r for r in rows]
-                above = max(1, (lines - len(rows)) // 2)
-                sys.stdout.write("\x1b[H" + (BLACK + "\x1b[K\n") * above
-                                 + "\n".join(BLACK + r + BLACK + "\x1b[K" for r in rows) + BLACK + "\x1b[J")
+                rows = compose(f, screens, columns, lines, large)
+                sys.stdout.write("\x1b[H" + "\n".join(RESET + r + RESET + "\x1b[K" for r in rows) + "\x1b[J")
                 sys.stdout.flush()
             time.sleep(0.03)
     finally:
@@ -769,14 +1110,19 @@ def terminal(f, large=False):
 
 def main():
     ap = argparse.ArgumentParser(description="A fly's eye watching your webcam; d1 says what passed by.")
-    ap.add_argument("--json", action="store_true", help="no screen: one JSON line per alarm on stdout")
+    ap.add_argument("--json", action="store_true", help="no screen: JSON lines on stdout, for each alarm the reflex and then what it was")
     ap.add_argument("--stream", action="store_true", help="with --json, also the signals every 100 ms")
-    ap.add_argument("--large", action="store_true", help="a larger eye, 62 x 31 characters instead of 31 x 16")
+    eye = ap.add_mutually_exclusive_group()
+    eye.add_argument("--large", dest="large", action="store_const", const=True,
+                     help="always the large eye, 62 x 31 characters (default: when the window has room)")
+    eye.add_argument("--small", dest="large", action="store_const", const=False, help="always the small eye, 31 x 16")
     ap.add_argument("--no-passage", action="store_true", help="start with the passage alarm off")
     ap.add_argument("--no-danger", action="store_true", help="start with the danger alarm off")
     ap.add_argument("--threshold", type=float, default=0.8, help="Giant Fiber level for danger (default 0.8)")
     ap.add_argument("--passage", type=float, default=0.008, help="T4/T5 rise above rest for a passage (default 0.008)")
     ap.add_argument("--camera", default=None, help="DirectShow camera name (default: the first one found)")
+    ap.add_argument("--video", metavar="FILE", help="watch a video file instead of the camera, at its real speed")
+    ap.add_argument("--record", metavar="FILE", help=f"also save the first {RECORD_S} s seen by the fly, as an .mp4 video")
     ap.add_argument("--list-cameras", action="store_true", help="list the cameras found and exit")
     ap.add_argument("--labels", metavar="LIST",
                     help='what d1 may answer, comma separated: --labels "cat, dog, bird" (default: 15 desk objects)')
@@ -785,8 +1131,10 @@ def main():
     ap.add_argument("--question", default=QUESTION, help=f'what d1 is asked (default: "{QUESTION}")')
     ap.add_argument("--no-other", dest="other", action="store_false",
                     help="with your labels, do not add 'other' for anything that fits none of them")
+    ap.add_argument("--fusion", action="store_true",
+                    help="d1 looks twice: alone, then told what the fly felt; adds a verdict (slower)")
     ap.add_argument("--save", metavar="DIR", help="save each alarm's picture in DIR")
-    ap.add_argument("--log", metavar="FILE", help="append each alarm as a JSON line to FILE, in any mode")
+    ap.add_argument("--log", metavar="FILE", help="append the same JSON lines to FILE, in any mode")
     ap.add_argument("--fly-python", default=sys.executable, help="Python that runs the fly (default: this one)")
     ap.add_argument("--pithos", default=os.environ.get("FACET_PITHOS", "pithos"),
                     help="the Pithos executable (default: $FACET_PITHOS, else pithos on the PATH)")

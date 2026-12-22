@@ -11,7 +11,7 @@ was. Everything runs on your own computer.
 <p align="center"><img src="docs/screen-danger.png" alt="facet: the Giant Fiber fires on a dark object approaching the camera" width="820"></p>
 <p align="center"><img src="docs/screen-passage.png" alt="facet: T4/T5 report something crossing the view" width="820"></p>
 
-Real screenshots of facet on two of our recorded webcam clips: above, a dark object approaching fast (the Giant Fiber
+Real screenshots of facet on two of our recorded webcam clips, taken with an earlier version of the interface: above, a dark object approaching fast (the Giant Fiber
 reaches 2.26, DANGER); below, a dark object crossing sideways (PASSAGE). Each column of the eye is coloured by
 the direction of motion its T4/T5 cells see, and the LPLC2 cells glow white. The clips are greyscale, and d1's
 answers are what it really said about them, wrong ones included.
@@ -26,7 +26,7 @@ answers are what it really said about them, wrong ones included.
 - **Researchers**: a quick testbed for looming, ON/OFF pathways and escape timing on natural video, before
   more careful work.
 - **Developers interested in local AI**: an example of a fast, cheap detector deciding *when* to look and a
-  larger model deciding *what* it sees, all on one laptop GPU.
+  larger model deciding *what* it sees, all on one laptop.
 - **Makers and artists**: JSON output and custom labels make it easy to plug into installations and other
   programs.
 
@@ -52,27 +52,30 @@ webcam ─► 721 ommatidia ─► T4/T5 ─────────────
    only when edges move outward in all directions at once (Klapoetke et al., Nature 2017), feed the Giant Fiber
    with the number of synapses measured in the [FlyWire](https://flywire.ai) connectome (v783). The Giant Fiber
    is the neuron of the fly's fastest escape (von Reyn et al., Nature Neuroscience 2014); when it crosses its
-   threshold, something is about to hit. Danger takes priority over passage.
+   threshold, something is about to hit, and the alarm is given there and then, as a reflex. Danger takes priority
+   over passage.
 5. **What was it.** At the alarm's peak the frame is cropped around what changed and sent to
    [d1-2B](https://huggingface.co/LiquidAI/d1-2B), Liquid AI's decision model, served by Pithos on the GPU. d1
    picks one of your labels and gives the probability of each.
 
-While d1 looks (about a second), the fly closes its eyes; if the computer cannot keep up, the fly skips 100 ms
-of video rather than fall behind, and the screen says how much it skipped.
+The fly does not wait for d1. It runs on the CPU, keeps watching while d1 looks (about a second) and raises new alarms
+meanwhile; a danger can follow another after a second, a passage after two. d1 takes one picture at a time and one more
+can wait: when a newer alarm needs that place, the older one is reported as `d1_busy`, without a name. If the computer cannot keep up, the fly skips 100 ms of video rather than fall behind, and the
+screen says how much it skipped.
 
 ## Requirements
 
 | | |
 |---|---|
 | System | Windows 10 or 11 (the camera is read through DirectShow) |
-| GPU | NVIDIA with 4 GB or more, driver 560 or newer (CUDA 12.6 for the fly, Vulkan for Pithos). Without one, both run on the CPU, but the fly falls behind real time |
+| GPU | only for d1, through Pithos (Vulkan). The fly runs on the CPU. Without a GPU d1 runs on the CPU too, and answers more slowly |
 | Camera | any webcam, any resolution (the first one found; `--list-cameras` to see them, `--camera "Name"` to choose) |
 | Python | 3.12 |
-| Disk | about 6 GB: Python packages 4 GB, FlyVis models 0.8 GB, d1-2B 1.5 GB |
-| Pithos | built from [github.com/benmaster82/Pithos](https://github.com/benmaster82/Pithos) |
+| Disk | d1-2B 1.5 GB and a few hundred MB of Python packages. Converting the fly needs a few GB more under `.cache`, which can then be deleted |
+| Pithos | from its [releases page](https://github.com/benmaster82/Pithos/releases), or built from source |
 
-Measured on the reference laptop (Intel i5-10500H, GTX 1650 Max-Q 4 GB): the fly at 0.31× real time on the GPU,
-d1 about 0.9 s per picture, 3.2 GB of video memory for both.
+Measured on the reference laptop (Intel i5-10500H, GTX 1650 Max-Q 4 GB): the fly takes about 0.34 s per second of video
+on one CPU core (measured in a virtual machine on that laptop), d1 about 1.1 s per picture.
 
 ## Install
 
@@ -85,14 +88,23 @@ powershell -ExecutionPolicy Bypass -File setup.ps1
 `setup.ps1` does steps 1–3; each can also be done by hand:
 
 1. **Python environment**: `py -3.12 -m venv .venv`, then `.venv\Scripts\python -m pip install -r requirements.txt`
-   (PyTorch for CUDA 12.6, FlyVis 1.2.0, PyAV for the camera).
-2. **The fly**: FlyVis's pretrained networks, from its official archive (SHA-256 `71c78d40…281db1`):
-   `$env:FLYVIS_ROOT_DIR = "$PWD\.cache\flyvis"; .venv\Scripts\flyvis download-pretrained --skip_large_files`.
-   facet uses network 0.
+   (NumPy, SciPy, Pillow, PyAV for the camera).
+2. **The fly**: `models\flyvis.npz`, FlyVis's trained network 0 as one sparse matrix. Making it is the only step that
+   needs PyTorch and FlyVis, in an environment of its own that you can delete afterwards:
+
+   ```powershell
+   py -3.12 -m venv .cache\convert
+   .cache\convert\Scripts\python -m pip install -r requirements-convert.txt
+   $env:FLYVIS_ROOT_DIR = "$PWD\.cache\flyvis"      # official archive, SHA-256 71c78d40…281db1
+   .cache\convert\Scripts\flyvis download-pretrained --skip_large_files
+   .cache\convert\Scripts\python convert_fly.py
+   ```
+
+   Do not publish `flyvis.npz`: FlyVis states no license for its pretrained networks.
 3. **d1-2B**: `d1-2B-Q4_K_M.gguf` and `mmproj-d1-2B-F16.gguf` from
    [LiquidAI/d1-2B-GGUF](https://huggingface.co/LiquidAI/d1-2B-GGUF) into `models\` (1.5 GB, license LFM1.0).
    Use the F16 projector: the Q8_0 one reads pictures a few percent off.
-4. **Pithos**: build it as its README explains, then either put `pithos.exe` on the PATH, set
+4. **Pithos**: download it from its releases page (or build it), then either put `pithos.exe` on the PATH, set
    `$env:FACET_PITHOS = "C:\path\to\pithos.exe"`, or pass `--pithos`. facet starts it on port 8096 and stops it
    on exit; a Pithos already serving d1 on that port is reused.
 5. **Run**: `.venv\Scripts\python facet.py`
@@ -101,10 +113,10 @@ powershell -ExecutionPolicy Bypass -File setup.ps1
 
 ```powershell
 python facet.py                                   # the eye; keys p (passage), d (danger), q (quit)
-python facet.py --large                           # a bigger eye
+python facet.py --large                           # always the bigger eye
 python facet.py --labels "cat, dog, bird"         # what d1 may answer; 'other' is added
 python facet.py --labels-file labels.example.txt --question "What is in the garden?"
-python facet.py --json                            # no screen: one JSON line per alarm
+python facet.py --json                            # no screen: JSON lines, the reflex and then what it was
 python facet.py --json --stream                   # plus the fly's signals every 100 ms
 python facet.py --log alarms.jsonl                # keep the alarms while watching
 ```
@@ -114,32 +126,50 @@ python facet.py --log alarms.jsonl                # keep the alarms while watchi
 | `--labels LIST`, `--labels-file FILE` | the answers d1 chooses from; in a file, one per line, `name: what it means` (d1 reads the meaning, facet prints the name) |
 | `--question TEXT` | what d1 is asked (default: *What is the main object closest to the camera in this picture?*) |
 | `--no-other` | do not add `other` to your labels |
+| `--fusion` | d1 looks twice, the second time knowing what the fly felt (experimental, see below) |
 | `--no-passage`, `--no-danger` | start with an alarm off |
 | `--threshold`, `--passage` | Giant Fiber level for danger (0.8), T4/T5 rise for a passage (0.008) |
 | `--camera NAME` | DirectShow camera name (default: the first one found) |
 | `--list-cameras` | list the cameras found and exit |
+| `--video FILE` | watch a video file instead of the camera, at its real speed |
+| `--large`, `--small` | always the large or the small eye (default: the one that fits) |
+| `--record FILE` | also save the first 30 s seen by the fly, as an .mp4 video |
 | `--save DIR` | save each alarm's picture (off by default: nothing is stored) |
 | `--json`, `--stream`, `--log FILE` | machine-readable output, see below |
 | `--pithos`, `--model`, `--mmproj`, `--port` | where Pithos and d1 are |
 
 ### The screen
 
-- **The eye**: the 721 columns as a hexagon of coloured blocks. Each column takes the colour of the direction its
-  T4/T5 cells see moving (legend `→ ↑ ← ↓` under the eye); the 37 LPLC2 cells light up white.
-- **Signals**: T4/T5 above rest (passage), LPLC2, Giant Fiber, red above threshold.
-- **T4 ON / T5 OFF**: the eight subtypes, each with the direction it prefers in this model. Dark objects drive
-  T5 more, which is why they trigger danger more easily.
-- **Whole field**: the flow summed over the eye, as wide-field cells would: translation, expansion and rotation
-  about the centre. An object passing off-centre also gives some expansion; LPLC2 is the local looming detector.
-- **LPLC2 hotspot**: where on the eye the most active LPLC2 cell looks (azimuth right/left, elevation up/down).
-- **Under the eye**: the last alarm and d1's answer, for 3 seconds.
+- **The bar at the top** says it all: *Watching*, blue for a passage, red for a danger. The alarm shows at once; the
+  object's name follows when d1 has looked, and stays for 3 seconds.
+- **Eye**: the 721 columns as a hexagon of coloured blocks. Each column takes the colour of the direction its T4/T5
+  cells see moving (legend under the eye); the 37 LPLC2 cells light up white. The large eye is used when the window has
+  room for it (about 127 x 40 characters).
+- **Signals**, the last seconds: motion (T4/T5 above rest), looming (LPLC2) and escape (the Giant Fiber). For motion and
+  escape half way up is the alarm's limit, and what is over it is red; the scale tightens towards the top, so a strong
+  signal never leaves the plot.
+- **Circuit**: T4 (ON) and T5 (OFF), each subtype with the direction it prefers in this model. Dark objects drive T5
+  more, which is why they trigger danger more easily. *Flow* is the motion summed over the eye; *Looming* is where the
+  most active LPLC2 cell looks (degrees right, degrees up).
+- **Alarms**: the log, with d1's answer, how sure it is and how long it took.
+
+In a small window the parts that do not fit are left out.
 
 ### JSON
 
-Status and errors go to stderr, so stdout carries only JSON lines. An alarm:
+Status and errors go to stderr, so stdout carries only JSON lines. Every alarm gives two, with the same `id`. The
+reflex, at once:
 
 ```json
-{"time": "2026-12-16T15:42:07", "kind": "danger", "signal": 1.552, "camera_s": 42.1,
+{"event": "reflex", "id": 7, "time": "2026-12-22T15:42:07.310", "kind": "danger", "signal": 0.874, "camera_s": 42.1,
+ "delay_s": 0.02, "camera_fps": 30.0, "brightness": 121,
+ "fly": {"...": 0}}
+```
+
+Then, when d1 has looked, what it was:
+
+```json
+{"event": "identified", "id": 7, "time": "2026-12-22T15:42:08", "kind": "danger", "signal": 1.552, "camera_s": 42.2,
  "fly": {"t4t5": {"T4a": 0.05, "T4b": 0.30, "...": 0}, "on_share": 0.37,
          "translation": [-0.40, 0.10], "expansion": 0.21, "rotation": 0.01,
          "lplc2_active": 3, "lplc2_hotspot": {"azimuth_deg": 19.2, "elevation_deg": -32.2},
@@ -148,9 +178,34 @@ Status and errors go to stderr, so stdout carries only JSON lines. An alarm:
  "latency_s": 0.9}
 ```
 
+Act on `reflex`; use `identified` to know what it was. `signal` and `camera_s` are those of the threshold in the first
+and of the peak in the second. `delay_s` is the time between the camera's frame and the reflex. A passage is confirmed
+0.4 s after its peak, once it is clear that nothing is approaching.
+
 With `--stream`, every 100 ms: `camera_s`, `passage`, `giant_fiber` and the same fields as `fly` above.
 
-Example, in PowerShell: `python facet.py --json | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object kind -eq danger`.
+Example, in PowerShell: `python facet.py --json | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.event -eq 'reflex' -and $_.kind -eq 'danger' }`.
+
+### Fusion (experimental)
+
+By default d1 sees only a still picture. With `--fusion` it looks twice:
+
+1. at the close-up alone, as usual (`d1` in the JSON);
+2. at the whole view and the close-up, with the fly's report in words as `state`, for example *something dark is
+   approaching the camera fast, in the lower right part of the view*. It names the object again and says whether
+   a solid object is really there.
+
+The alarm then carries a `fusion` field:
+
+```json
+"fusion": {"verdict": "confirmed", "real": 0.94, "label": "hand", "p": 0.91, "state": "The first picture is..."}
+```
+
+`rejected`: d1 thinks nothing solid is there (`real` up to 0.3). `confirmed`: `real` from 0.7 and the same label
+twice. `uncertain`: anything else. `unavailable`: the second pass gave no usable answer. No alarm is ever
+suppressed. These thresholds are starting points, not measured, and whether fusion improves the answers has not
+been measured either. The second pass takes longer than the first, so more alarms
+find d1 busy.
 
 ## Files
 
@@ -158,20 +213,21 @@ Example, in PowerShell: `python facet.py --json | ForEach-Object { $_ | ConvertF
 |---|---|
 | `facet.py` | the terminal, the alarms, d1 through Pithos |
 | `fly_stream.py` | the fly as a child process: frames in, signals out |
-| `fly.py` | FlyVis model 0, LPLC2 and the Giant Fiber |
+| `fly.py` | FlyVis model 0 as a sparse matrix, the eye, LPLC2 and the Giant Fiber |
+| `convert_fly.py` | makes that matrix from FlyVis's trained network, once |
 | `data/lplc2-calibration.npz` | preferred direction and selectivity of each T4/T5 subtype in FlyVis's 50 networks, measured with moving edges |
 | `data/lplc2-to-gf.csv` | LPLC2 → Giant Fiber synapses, FlyWire v783 |
 | `labels.example.txt` | an example of custom labels |
 | `CITATIONS.bib` | the works facet is built on, in BibTeX |
 | `docs/index.html` | the project's landing page |
-| `tests/` | tests of facet's pure functions (alarms, crop, labels, camera frames); no GPU or camera needed |
+| `tests/` | tests of facet's pure functions (alarms, crop, labels, camera frames) and of the fly's equations; no GPU or camera needed |
 
 If the fly or Pithos stops, facet says why: the fly's last error lines, or the end of `.cache/pithos.log`.
 
 ### Tests
 
 ```
-pip install numpy pillow av pytest
+pip install numpy scipy pillow av pytest
 python -m pytest tests
 ```
 
@@ -183,6 +239,12 @@ They also run on every push, on Windows and Linux (`.github/workflows/tests.yml`
 - LPLC2 and the Giant Fiber are our construction on FlyVis's T4/T5 and FlyWire's synapse counts; LC4, the Giant
   Fiber's second visual input, is not modelled. The danger threshold (0.8) was chosen on a handful of webcam
   clips: approaches peaked at 1.0–2.3, the worst control (a fast pass close to the lens) at 0.7.
+- The fly counts 30 pictures a second. In little light many webcams drop to 10 or 15: motion then looks two or three
+  times faster than it is. The screen shows the camera's real rate, in amber when it is low; more light helps.
+- In the dark the camera's noise looks like motion. When the picture's mean brightness is under 32 (of 255) the limit for
+  a passage rises in proportion, and the screen says *too dark*: only larger movements are then reported. The limit for
+  danger does not change. This was set on simulated noise, after an hour in a dark room had given ten false passages a
+  minute.
 - The webcam sees about 60°, the fly 150°: the picture is stretched over the eye, so angles are not the fly's.
 - The Giant Fiber reacts to fast approaches of dark objects; slow or light ones often stay below threshold, as in
   real flies, whose slower escapes do not use it.

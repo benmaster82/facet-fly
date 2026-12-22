@@ -192,7 +192,7 @@
 <section id="screens">
   <div class="wrap">
     <h2>In the terminal</h2>
-    <h3>Real screenshots, not mock-ups.</h3>
+    <h3>Real screenshots, from an earlier version of the interface.</h3>
     <div class="shots">
       <figure>
         <img src="screen-danger.png" width="1230" height="565" loading="lazy"
@@ -331,10 +331,8 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
     <table class="data">
       <thead><tr><th>On a laptop (i5-10500H, GTX 1650 Max-Q 4 GB)</th><th>Cost</th></tr></thead>
       <tbody>
-        <tr><td>The fly, FlyVis with CUDA</td><td class="num">0.31 s per second of video</td></tr>
-        <tr><td>The fly, on the CPU only</td><td class="num">≈1 s per second of video</td></tr>
+        <tr><td>The fly, on one CPU core</td><td class="num">≈0.34 s per second of video</td></tr>
         <tr><td>d1-2B in Pithos, Vulkan, one 256 px picture</td><td class="num">≈0.9 s, ≈180 tokens</td></tr>
-        <tr><td>Video memory, fly and d1 together</td><td class="num">3.2 GB</td></tr>
         <tr><td>For comparison: a pixel-difference motion detector</td><td class="num">0.7 ms per frame</td></tr>
       </tbody>
     </table>
@@ -369,7 +367,7 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
       <div class="aud"><b>Museums and science communication</b><span>A live, hands-on exhibit: visitors move in front of the camera and watch a fly's neurons respond.</span></div>
       <div class="aud"><b>Teachers and students</b><span>Neuroscience, biology and computer vision, with real data from a connectome-based model on real scenes.</span></div>
       <div class="aud"><b>Researchers</b><span>A quick testbed for looming, ON/OFF pathways and escape timing on natural video.</span></div>
-      <div class="aud"><b>Local-AI developers</b><span>A fast, cheap detector decides <i>when</i> to look; a larger model decides <i>what</i>. All on one GPU.</span></div>
+      <div class="aud"><b>Local-AI developers</b><span>A fast, cheap detector decides <i>when</i> to look; a larger model decides <i>what</i>. All on one laptop.</span></div>
       <div class="aud"><b>Makers and artists</b><span>Custom labels and JSON output plug facet into installations, logs and other programs.</span></div>
       <div class="aud"><b>Not for surveillance</b><span>A motion sensor costing a few euros detects movement far more cheaply. facet is about the biology.</span></div>
     </div>
@@ -380,12 +378,12 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
   <div class="wrap two">
     <div>
       <h2>Get started</h2>
-      <h3>Windows, an NVIDIA GPU, a webcam.</h3>
+      <h3>Windows, a GPU for d1, a webcam.</h3>
       <ul class="plain">
-        <li><b>GPU</b> NVIDIA, 4 GB or more, driver 560 or newer</li>
+        <li><b>GPU</b> for d1, through Vulkan; the fly runs on the CPU</li>
         <li><b>Python</b> 3.12</li>
-        <li><b>Disk</b> about 6 GB with the models</li>
-        <li><b>Pithos</b> built from its repository</li>
+        <li><b>Disk</b> about 2 GB with d1, a few more while the fly is converted</li>
+        <li><b>Pithos</b> from its releases page</li>
       </ul>
     </div>
     <div>
