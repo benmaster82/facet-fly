@@ -24,61 +24,68 @@ import os
 from pathlib import Path
 
 import numpy as np
+import scipy.sparse as sp
 
 HERE = Path(__file__).resolve().parent
-os.environ.setdefault("FLYVIS_ROOT_DIR", str(HERE / ".cache" / "flyvis"))
-
-import h5py  # noqa: E402
-import datamate.directory  # noqa: E402
-
-
-def _write_h5(path, val):
-    # datamate 1.0.0 opens a new file, fails to find its dataset and deletes it while still open, which
-    # Windows refuses: the first run, when FlyVis builds the connectome cache, crashed. Write it plainly.
-    val = np.asarray(val)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with h5py.File(path, libver="latest", mode="w") as f:
-        f["data"] = val
-
-
-datamate.directory._write_h5 = _write_h5
-
-import torch  # noqa: E402
-import flyvis  # noqa: E402
-from flyvis.datasets.rendering.eye import BoxEye  # noqa: E402
+NETWORK = Path(os.environ.get("FACET_FLY", HERE / "models" / "flyvis.npz"))
 
 MODEL = 0
-SIZE = 403               # BoxEye(extent=15, kernel_size=13) minimum frame size
+EXTENT = 15              # rings of columns around the central one
+SIZE = 403               # canvas, in pixels, that the 721 columns cover
 FIELD_DEG = 150.0        # degrees the canvas spans; the camera picture is stretched over it
 BACKGROUND = 0.5
-COLUMN_PX = 13           # BoxEye kernel size: receptor spacing in canvas pixels
+COLUMN_PX = 13           # receptor spacing and width in canvas pixels
 MOTION = [f"{t}{d}" for t in ("T4", "T5") for d in "abcd"]
 TAU_S = 0.020            # Giant Fiber membrane time constant
 LPLC2_PER_SIDE = {"right": 102, "left": 108}   # FlyWire v783 annotations
 
 
-def load(index=MODEL):
-    view = flyvis.NetworkView(f"flow/0000/{index:03d}", best_checkpoint_fn=lambda path, **kw: path / "best_chkpt")
-    return view.init_network().eval()
+class Network:
+    """FlyVis after training is  v += dt / max(tau, dt) * (-v + bias + W relu(v) + light)  over 45,669 neurons,
+    with 1.5 million connections in W: one sparse product a step, on the CPU. convert_fly.py writes the file."""
+
+    def __init__(self, path=NETWORK):
+        if not Path(path).exists():
+            raise SystemExit(f"the fly's network is missing: {path} (see README, step 2)")
+        with np.load(path) as z:
+            n = len(z["bias"])
+            self.matrix = sp.csr_matrix((z["data"], z["indices"], z["indptr"]), shape=(n, n))
+            self.bias, self.gain = z["bias"], z["gain"]
+            self.steady = z["state"]                       # after half a second of uniform gray
+            self.lit = np.flatnonzero(z["column"])         # the photoreceptors, and the column each belongs to
+            self.column = z["column"][self.lit] - 1
+            self.grid = z["grid"]                          # (8 T4/T5 subtypes, 721 columns) -> neuron
+        self.voltage = self.steady.copy()
+
+    def run(self, inputs):
+        """Light on the ommatidia (steps, 721) in, voltages of T4/T5 (steps, 8, 721) out."""
+        out = np.empty((len(inputs), *self.grid.shape), np.float32)
+        for i, light in enumerate(inputs):
+            drive = self.matrix @ np.maximum(self.voltage, 0)
+            drive += self.bias
+            drive[self.lit] += light[self.column]
+            self.voltage += self.gain * (drive - self.voltage)
+            out[i] = self.voltage[self.grid]
+        return out
 
 
-def lattice_nodes(connectome, cell_types):
-    """Every column's node for each of `cell_types`, ordered by (u, v), and those coordinates."""
-    types = connectome.nodes.type[:].astype(str)
-    u, v = connectome.nodes.u[:], connectome.nodes.v[:]
-    nodes = []
-    for name in cell_types:
-        idx = np.flatnonzero(types == name)
-        nodes.append(idx[np.lexsort((v[idx], u[idx]))])
-    nodes = np.stack(nodes)
-    return nodes, np.stack([u[nodes[0]], v[nodes[0]]], axis=1)
+def columns():
+    """Hexagonal coordinates (u, v) of the 721 columns, in FlyVis's order."""
+    n = EXTENT
+    return np.array([(u, v) for u in range(-n, n + 1) for v in range(max(-n, -n - u), min(n, n - u) + 1)])
 
 
-def receptor_inputs(movies):
-    """What the 721 ommatidia receive from each movie (frames, canvas, canvas) in [0, 1]."""
-    eye = BoxEye(extent=15, kernel_size=13)
-    with torch.no_grad():
-        return torch.cat([eye(torch.as_tensor(m[None])) for m in movies])
+def receptor_inputs(canvas):
+    """What the 721 ommatidia receive from each frame (frames, 403, 403) in [0, 1]: the mean of a 13 x 13 pixel
+    square around each column's centre, as FlyVis's BoxEye does."""
+    u, v = columns().T
+    row = np.trunc(COLUMN_PX * (u + v / 2)).astype(int) + SIZE // 2
+    col = COLUMN_PX * v + SIZE // 2
+    total = np.zeros((len(canvas), SIZE + 1, SIZE + 1))
+    total[:, 1:, 1:] = canvas.cumsum(1, dtype=np.float64).cumsum(2)
+    top, left, bottom, right = row - 6, col - 6, row + 7, col + 7
+    area = total[:, bottom, right] - total[:, top, right] - total[:, bottom, left] + total[:, top, left]
+    return (area / COLUMN_PX ** 2).astype(np.float32)
 
 
 def positions(uv):

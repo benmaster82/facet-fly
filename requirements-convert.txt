@@ -1,0 +1,8 @@
+# Only for convert_fly.py, once, in an environment of its own that can then be deleted. On Windows PyPI's PyTorch
+# is the CPU build, which is all this needs.
+torch==2.14.1
+torchvision==0.29.1
+flyvis==1.2.0
+datamate==1.0.0
+h5py==3.16.0
+scipy>=1.15,<2
