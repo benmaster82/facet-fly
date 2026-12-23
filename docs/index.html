@@ -360,7 +360,7 @@
     <h3 class="reveal">Same object. Same speed. <em>Only the approach</em> makes the escape neuron fire.</h3>
     <p class="muted big reveal">We moved a dark phone in front of the webcam in five ways and recorded the Giant
       Fiber, the fly's escape neuron, in each. A pixel-difference detector sees roughly the same thing every time:
-      pixels changing. The fly tells them apart.</p>
+      pixels changing. In these clean clips, the fly tells them apart.</p>
     <div class="bars reveal" data-max="2.4" data-ref="0.8" data-ref-label="alarm 0.8" role="img" aria-label="Giant Fiber peak for five clips: brought close fast 2.26 (danger); fast pass sideways 0.70; normal pass 0.13; nothing moving 0.04; taken away fast 0.03. The alarm threshold is 0.8.">
       <div class="row hit" title="Giant Fiber peak 2.26, above the 0.8 threshold: danger"><div class="name">Brought close fast, stopping 15 cm from the lens</div><div class="track"><div class="fill" data-v="2.26"></div></div><div class="val">2.26<small>danger</small></div></div>
       <div class="row" title="Giant Fiber peak 0.70, below 0.8: no alarm"><div class="name">Fast pass sideways, close to the lens, blurred</div><div class="track"><div class="fill" data-v="0.70"></div></div><div class="val">0.70<small>no alarm</small></div></div>
@@ -384,6 +384,9 @@
       </table>
       </div>
     </details>
+    <p class="muted reveal" style="margin-top:28px"><b>In everyday use it is less clean.</b> In a guided session with eight
+      objects, danger fired for 18 of 24 approaches, but also for 10 of 16 sideways passes and 3 of 4 changes of light.
+      This is what the circuit is meant to do:</p>
     <div class="punch">
       <div class="reveal"><b>Sideways is not danger.</b>Something sliding past moves outward on one side of the eye only.</div>
       <div class="reveal"><b>Away is not danger.</b>Something leaving shrinks: its edges move inward.</div>
@@ -643,7 +646,7 @@ arm        Σ outward T4/T5 − Σ inward T4/T5
     </table>
     </div>
     <p class="muted reveal" style="margin-top:18px">Hundreds of times the cost of a simple motion detector. What it buys
-      is the biology, and the difference between something passing and something coming.</p>
+      is the biology, and a first, imperfect answer to whether something is passing or coming.</p>
   </div>
 </section>
 
@@ -721,6 +724,7 @@ python facet.py --json --stream</pre>
       <li><b>FlyVis</b> is a model of the optic lobe, validated on known neuron properties, not a recording.</li>
       <li><b>LPLC2 and the Giant Fiber</b> are our construction on FlyVis and FlyWire; LC4, the Giant Fiber's second input, is not modelled.</li>
       <li><b>Like a real fly</b>, it reacts to fast, dark approaches; slow or light ones often stay below threshold.</li>
+      <li><b>Danger also fires</b> on fast sideways passes close to the lens and on sudden changes of light.</li>
       <li><b>In a dark room</b> a slow webcam's noise still raises false passages; danger is not affected.</li>
       <li><b>d1</b> can only choose among the labels it is given.</li>
     </ul>
