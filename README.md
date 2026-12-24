@@ -9,6 +9,7 @@
 <img src="https://img.shields.io/badge/python-3.12-3776ab" alt="Python 3.12">
 <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-555" alt="Windows 10 and 11">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT License"></a>
+<a href="https://doi.org/10.5281/zenodo.25595249"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25595249-1f6feb" alt="DOI 10.5281/zenodo.25595249"></a>
 </p>
 
 <p align="center"><a href="https://benmaster82.github.io/facet-fly/">Website</a> · <a href="#quick-start">Quick start</a> · <a href="#usage">Usage</a> · <a href="#json-output">JSON output</a> · <a href="#limitations">Limitations</a> · <a href="#citations">Citations</a></p>
@@ -23,6 +24,10 @@ ask for it.
 
 <p align="center"><img src="docs/screen-passage.png" alt="facet: T4/T5 above their limit and a PASSAGE alarm" width="820"></p>
 <p align="center"><sub><b>Passage.</b> Something crosses the view. The motion detectors rise above their limit and d1 says <i>face</i>. Both are real screenshots from a live webcam, with d1's answers as it gave them.</sub></p>
+
+facet was tested in a [report on Zenodo](https://doi.org/10.5281/zenodo.25595249), together with
+[fly-corridor](https://github.com/benmaster82/fly-corridor), a simulated benchmark of the same idea: a fast fly-like
+reflex next to a slow AI model.
 
 ## Features
 
@@ -297,6 +302,11 @@ says why: the fly's last error lines, or the end of `.cache/pithos.log`.
 
 ## Citations
 
+The report on facet and fly-corridor:
+
+- Mallamaci, B. A fly-inspired reflex for a slow AI planner: a simulated benchmark, a wiring control, and what failed on a
+  webcam. *Zenodo* (2026). https://doi.org/10.5281/zenodo.25595249
+
 If you use facet in teaching, an exhibition or a publication, please cite the work it is built on. All
 entries, with BibTeX, are in [`CITATIONS.bib`](CITATIONS.bib); metadata from Crossref and from the authors'
 own pages.
@@ -352,7 +362,7 @@ whose whole-brain model also gives the Giant Fiber's 20 ms time constant, and th
 
 ## License
 
-facet is a Pandora Lab project. Its code is under the MIT License (`LICENSE`). facet does not redistribute models: `setup.ps1` downloads
+facet is a Pandora Lab project by Benito Mallamaci. Its code is under the MIT License (`LICENSE`). facet does not redistribute models: `setup.ps1` downloads
 them, and they keep their own terms.
 
 - **FlyVis**: code under the MIT License, Copyright (c) 2023 Janne K. Lappalainen, Fabian D. Tschopp, Mason
