@@ -27,7 +27,8 @@ ask for it.
 ## Features
 
 - **A reflex, then a name.** The alarm does not wait for the vision model: the fly keeps watching while d1 looks.
-- **Two alarms.** *Passage* for something moving across the view, *danger* for something approaching fast.
+- **Two alarms.** *Passage* for something moving across the view, *danger* for something large and fast close to the
+  camera, meant for approaches ([it also fires on other things](#limitations)).
 - **A live view of the fly's eye** in the terminal: 721 columns coloured by the direction of motion they see.
 - **Your own labels.** d1 chooses among the names you give it.
 - **Machine-readable output.** JSON lines for alarms and, optionally, the fly's signals every 100 ms.
@@ -236,8 +237,12 @@ really there. The `identified` event then carries a `fusion` field:
 | `uncertain` | anything else |
 | `unavailable` | the second pass gave no usable answer |
 
-No alarm is ever suppressed. These thresholds are starting points, and whether fusion improves the answers has not been
-measured. The second pass takes longer than the first, so more alarms find d1 busy.
+No alarm is ever suppressed. The second pass takes longer than the first, so more alarms find d1 busy.
+
+**In our tests fusion did not help.** On the same pictures, d1 named the right object as often with the fly's report as
+without it: 39 of 46 alarms both ways on composed clips, 20 against 22 of 91 on a real webcam. `real` did not tell
+shadows from objects either (0.78 on average for 15 shadows, 0.77 for the objects), so `confirmed` should not be trusted.
+The option stays for experiments.
 
 ## Performance
 
@@ -253,15 +258,18 @@ Reference laptop: Intel Core i5-10500H, NVIDIA GTX 1650 Max-Q 4 GB.
 - **A model, not a recording.** FlyVis models the fly's optic lobe and is validated on known neuron properties.
 - **The danger circuit is ours.** LPLC2 and the Giant Fiber are built on FlyVis's T4/T5 and FlyWire's synapse counts.
   LC4, the Giant Fiber's second visual input, is not modelled.
-- **The danger threshold comes from a handful of webcam clips.** Approaches peaked at 1.0–2.3, the worst control (a fast
-  pass close to the lens) at 0.7.
+- **Danger is not only approaches.** In a guided webcam session with eight objects, danger fired within 4.5 s of the cue
+  for 18 of 24 approaches, but also for 10 of 16 sideways passes and 3 of 4 changes of light. The gestures were cued, not
+  timed, so these are rough figures. The 0.8 threshold came from a few cleaner clips, where approaches peaked at 1.0–2.3
+  and the fastest sideways pass at 0.7.
 - **Slow or light objects can be missed.** The Giant Fiber reacts to fast approaches of dark objects, as in real flies,
   whose slower escapes do not use it.
 - **Low light slows the camera.** The fly counts 30 pictures a second, but many webcams drop to 10 or 15 in little light:
   motion then looks two or three times faster than it is. The screen shows the camera's real rate, in amber when low.
 - **Darkness hides small movements.** The camera's noise looks like motion: an hour in a dark room gave ten false
-  passages a minute. When the picture's mean brightness is under 32 (of 255) the passage limit now rises in proportion
-  and the screen says *too dark*. This was set on simulated noise; the danger limit does not change.
+  passages a minute. When the picture's mean brightness is under 32 (of 255) the passage limit rises in proportion and the
+  screen says *too dark*, but this is not enough: a later test in the dark still gave about eight a minute. Use facet with
+  the light on.
 - **Angles are not the fly's.** The webcam sees about 60°, the fly 150°: the picture is stretched over the eye.
 - **d1 only knows your labels.** Something not in the list becomes `other` or the closest label.
 
