@@ -56,8 +56,9 @@ class Stream:
         self.clock = end
         return frames[index]
 
-    def push(self, frames):
-        """Camera frames in, Giant Fiber trace (one value per simulation step) out."""
+    def look(self, frames):
+        """Camera frames in, T4/T5 voltages (steps, 8 subtypes, columns) out; also `motion`, `flow` and `subtypes`.
+        The optic lobe alone: push() goes on to LPLC2 and the Giant Fiber."""
         inputs = self._upsample(fly.receptor_inputs(self._canvas(frames)))
         if not self.adapted:
             # Adapt to the first frame for 0.5 s before reporting anything.
@@ -67,6 +68,11 @@ class Stream:
         # Motion anywhere: T4/T5 activity above rest, averaged over every column and direction.
         self.motion = np.maximum(lattice, 0).mean((1, 2))
         self._picture(lattice)
+        return lattice
+
+    def push(self, frames):
+        """Camera frames in, Giant Fiber trace (one value per simulation step) out."""
+        lattice = self.look(frames)
         cells = fly.lplc2(lattice[None], self.uv, self.preferred, self.weight)
         self.cells = cells[0].max(0)                  # each LPLC2's strongest response in this chunk
         return self._integrate(self.synapses * cells.sum(-1)[0])

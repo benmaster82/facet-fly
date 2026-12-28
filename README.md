@@ -289,6 +289,7 @@ Reference laptop: Intel Core i5-10500H, NVIDIA GTX 1650 Max-Q 4 GB.
 | `data/lplc2-calibration.npz` | preferred direction and selectivity of each T4/T5 subtype in FlyVis's 50 networks, measured with moving edges |
 | `data/lplc2-to-gf.csv` | LPLC2 → Giant Fiber synapses, FlyWire v783 |
 | `labels.example.txt` | an example of custom labels |
+| `experiments/regions/` | [can the fly choose where to look?](experiments/regions/README.md) An experiment facet does not use: level with a classic filter when the camera moves, behind it with a still webcam |
 | `docs/` | the website |
 | `tests/` | tests of the alarms, crop, labels, camera frames and the fly's equations |
 
