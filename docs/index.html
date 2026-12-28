@@ -4,977 +4,375 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>facet · Pandora Lab</title>
-<meta name="description" content="facet shows your webcam through the eye of a fruit fly, live, in the terminal: a connectome-based model of the fly's visual system raises the alarm, a local AI says what it saw.">
-<meta property="og:title" content="facet · a fly's eye, live">
-<meta property="og:description" content="Your webcam through the eye of a fruit fly: 45,669 neurons wired from the connectome, an escape neuron that fires when something comes at you, and a local AI that says what it was.">
+<meta name="description" content="A connectome-based model of the fruit fly's visual system running live on a webcam, with the experiments that test it and what they found.">
+<meta property="og:title" content="facet · a fruit fly's visual system on a webcam">
+<meta property="og:description" content="45,669 simulated neurons wired from the connectome, an escape circuit, a local vision model, and three experiments with their negative results.">
 <meta property="og:image" content="https://benmaster82.github.io/facet-fly/screen-danger.png">
 <meta name="theme-color" content="#000000">
 <style>
-  :root {
-    --bg: #000;
-    --panel: #07090c;
-    --ice: #e8f4fa;
-    --ice-2: rgba(232, 244, 250, .66);
-    --ice-3: rgba(232, 244, 250, .38);
-    --line: rgba(232, 244, 250, .14);
-    --danger: #f05a5a;
-    --passage: #5b9cf5;
-    --amber: #f2b84b;
-    --right: #ff5a5a; --up: #4ade80; --left: #22d3ee; --down: #a78bfa;
-    --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
-  }
-  * { box-sizing: border-box; }
-  html { background: var(--bg); scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--ice);
-         font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
-         -webkit-font-smoothing: antialiased; overflow-x: clip; }
-  a { color: var(--ice); text-decoration: underline; text-decoration-color: var(--ice-3); text-underline-offset: 3px; }
-  a:hover { text-decoration-color: var(--ice); }
-  code { font-family: var(--mono); font-size: .9em; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-
-  /* nav */
-  .navbar { position: sticky; top: 0; z-index: 10; background: rgba(0,0,0,.72); backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid transparent; transition: border-color .3s; }
-  .navbar.scrolled { border-bottom-color: var(--line); }
-  nav { display: flex; align-items: center; gap: 12px; padding: 16px 0; }
-  nav .mark { width: 26px; height: 26px; color: var(--ice); }
-  nav .lab { font-weight: 600; letter-spacing: .02em; }
-  nav .links { margin-left: auto; display: flex; gap: 22px; font-size: 15px; align-items: center; }
-  nav .links a { text-decoration: none; color: var(--ice-2); }
-  nav .links a:hover { color: var(--ice); }
-  nav .links a.gh { color: var(--ice); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; }
-
-  /* hero */
-  header.hero { position: relative; display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: center;
-                padding: 64px 0 88px; }
-  header.hero::before { content: ""; position: absolute; inset: -120px -40vw auto auto; width: 900px; height: 900px; pointer-events: none;
-                        background: radial-gradient(closest-side, rgba(91,156,245,.10), rgba(167,139,250,.05) 45%, transparent 70%); }
-  .kicker { font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ice-2);
-            display: inline-flex; gap: 10px; align-items: center; margin-bottom: 22px; }
-  .kicker .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 12px var(--danger);
-                 animation: pulse 2.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .35; } }
-  h1 { font-size: clamp(44px, 6.4vw, 80px); line-height: .98; margin: 0 0 22px; letter-spacing: -.035em; font-weight: 700; }
-  h1 .grad { background: linear-gradient(100deg, var(--right), var(--amber) 30%, var(--up) 52%, var(--left) 74%, var(--down));
-             -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .lead { color: var(--ice-2); margin: 0 0 30px; max-width: 32em; font-size: 18.5px; }
-  .lead b { color: var(--ice); font-weight: 600; }
-  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
-  .btn { display: inline-block; padding: 12px 20px; border-radius: 999px; border: 1px solid var(--ice); text-decoration: none;
-         font-weight: 600; font-size: 15px; transition: transform .15s, background .15s; }
-  .btn:hover { transform: translateY(-1px); }
-  .btn.solid { background: var(--ice); color: var(--bg); }
-  .btn:not(.solid):hover { background: rgba(232, 244, 250, .08); }
-  .facts { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 34px; font: 13px/1.4 var(--mono); color: var(--ice-3); }
-  .facts b { display: block; font: 600 22px/1.2 var(--mono); color: var(--ice); letter-spacing: -.02em; }
-
-  /* the live eye */
-  .terminal { position: relative; border: 1px solid var(--line); border-radius: 16px; background: var(--panel);
-              box-shadow: 0 0 0 1px rgba(232,244,250,.03), 0 40px 120px rgba(91,156,245,.08); overflow: hidden; }
-  .terminal .bar { display: flex; align-items: center; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--line);
-                   font: 12px var(--mono); color: var(--ice-3); }
-  .terminal .bar i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ice-3); display: block; }
-  .terminal .bar span { margin-left: 8px; }
-  .terminal .bar .fps { margin-left: auto; }
-  .status { font: 600 13px/1 var(--mono); padding: 9px 14px; background: rgba(232,244,250,.06); color: var(--ice-2);
-            display: flex; gap: 12px; transition: background .2s, color .2s; letter-spacing: .02em; }
-  .status.passage { background: #173a6b; color: var(--ice); }
-  .status.danger { background: #8f1d1d; color: #fff; }
-  .status .side { margin-left: auto; font-weight: 400; opacity: .85; }
-  .eyebox { position: relative; aspect-ratio: 1 / .92; cursor: crosshair; touch-action: pan-y; }
-  .eyebox canvas, .eyebox img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .eyebox img { object-fit: cover; object-position: 0 0; }
-  .js .eyebox img { display: none; }
-  .hud { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; padding: 14px 16px 16px;
-         border-top: 1px solid var(--line); font: 12px/1.2 var(--mono); color: var(--ice-2); }
-  .hud .meter { position: relative; height: 6px; border-radius: 3px; background: rgba(232,244,250,.08); overflow: hidden; }
-  .hud .meter i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; }
-  .hud .meter.m i { background: var(--passage); }
-  .hud .meter.l i { background: #c7d0d8; }
-  .hud .meter.g i { background: var(--amber); }
-  .hud .meter.g.over i { background: var(--danger); }
-  .hud .meter u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ice-3); }
-  .hud output { color: var(--ice); min-width: 4.5em; text-align: right; }
-  .legend { display: flex; justify-content: center; gap: 16px; padding: 0 0 14px; font: 12px var(--mono); color: var(--ice-2); }
-  .legend .r { color: var(--right); } .legend .u { color: var(--up); } .legend .lf { color: var(--left); } .legend .d { color: var(--down); }
-  .hint { text-align: center; color: var(--ice-3); font-size: 13.5px; margin: 14px 0 0; }
-
-  /* sections */
-  section { padding: 96px 0; border-top: 1px solid var(--line); }
-  h2 { font: 600 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .16em; color: var(--ice-2); margin: 0 0 16px; }
-  h3 { font-size: clamp(30px, 4.2vw, 48px); line-height: 1.08; margin: 0 0 22px; letter-spacing: -.025em; font-weight: 680; max-width: 20em; }
-  h3 em { font-style: normal; color: var(--danger); }
-  p { margin: 0 0 16px; }
-  .muted { color: var(--ice-2); }
-  .big { font-size: 19px; max-width: 40em; }
-
-  /* passing or coming */
-  .bars { margin-top: 40px; position: relative; }
-  .bars .row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr) 92px; gap: 18px; align-items: center;
-               padding: 14px 10px; border-bottom: 1px solid var(--line); border-radius: 8px; transition: background .15s; }
-  .bars .row:hover { background: rgba(232,244,250,.04); }
-  .bars .name { color: var(--ice-2); font-size: 15.5px; }
-  .bars .row.hit .name { color: var(--ice); font-weight: 600; }
-  .bars .track { position: relative; height: 12px; }
-  .bars .fill { position: absolute; left: 0; top: 1px; height: 10px; border-radius: 0 4px 4px 0; background: var(--ice-3);
-                width: 0; transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
-  .bars .row.hit .fill { background: var(--danger); box-shadow: 0 0 18px rgba(240,90,90,.45); }
-  .bars .val { font: 15px var(--mono); color: var(--ice); text-align: right; white-space: nowrap; }
-  .bars .val small { display: block; font-size: 11.5px; color: var(--ice-3); letter-spacing: .06em; text-transform: uppercase; }
-  .bars .row.hit .val small { color: var(--ice); }
-  .bars .thr { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 1px dashed var(--ice-2); pointer-events: none; }
-  .bars .thr span { position: absolute; top: -22px; left: 6px; font: 11.5px var(--mono); color: var(--ice-2); white-space: nowrap; }
-  .bars .axis { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr) 92px; gap: 18px; padding: 10px 10px 0;
-                font: 11.5px var(--mono); color: var(--ice-3); }
-  .bars .axis div:nth-child(2) { display: flex; justify-content: space-between; }
-  details.table { margin-top: 22px; color: var(--ice-2); font-size: 15px; }
-  details.table summary { cursor: pointer; color: var(--ice-2); }
-  .punch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 36px; }
-  .punch div { border: 1px solid var(--line); border-radius: 14px; padding: 20px; color: var(--ice-2); font-size: 15.5px; }
-  .punch b { display: block; color: var(--ice); font-size: 17px; margin-bottom: 6px; }
-
-  .bars .row.best .name { color: var(--ice); font-weight: 600; }
-  .bars .row.best .fill { background: var(--ice); box-shadow: 0 0 18px rgba(232,244,250,.25); }
-  .bars .row.best .val small { color: var(--ice); }
-  .bars .row.ref .fill { background: var(--ice-2); }
-
-  /* the research */
-  #research { background: radial-gradient(ellipse at 80% 0%, rgba(167,139,250,.07), transparent 55%); }
-  .paper { display: inline-flex; gap: 10px; align-items: center; font: 12.5px var(--mono); color: var(--ice-2);
-           border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; margin-bottom: 22px; text-decoration: none; }
-  .paper:hover { border-color: var(--ice-3); color: var(--ice); }
-  .paper b { color: var(--ice); font-weight: 600; white-space: nowrap; }
-  @media (max-width: 560px) { .paper { border-radius: 14px; display: inline-block; line-height: 1.6; } }
-  .method { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; margin-top: 36px; }
-  .replay { margin: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #0f1115; }
-  .replay img { display: block; width: 100%; height: auto; }
-  .replay figcaption { border-top: 1px solid var(--line); padding: 12px 16px; color: var(--ice-2); font-size: 14px; }
-  dl.setup { margin: 0; }
-  dl.setup dt { font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ice-3); margin: 0 0 4px; }
-  dl.setup dd { margin: 0 0 18px; color: var(--ice-2); }
-  dl.setup dd b { color: var(--ice); font-weight: 600; }
-  .findings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 40px; }
-  .finding { border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; }
-  .finding small { display: block; font: 600 11.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
-  .finding.yes small { color: var(--up); } .finding.no small { color: var(--ice-3); }
-  .finding b { display: block; font-size: 17px; line-height: 1.35; margin-bottom: 8px; }
-  .finding span { color: var(--ice-2); font-size: 14.5px; }
-  .models { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-  .model { border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-  .model .who { color: var(--ice-2); font-size: 15px; flex: 1 1 14em; }
-  .model .who b { color: var(--ice); display: block; }
-  .model .nums { font: 600 26px var(--mono); letter-spacing: -.02em; white-space: nowrap; }
-  .model .nums s { text-decoration: none; color: var(--ice-3); }
-  .model .nums i { font-style: normal; color: var(--ice-3); font-size: 18px; margin: 0 6px; }
-  .open { margin-top: 36px; border-left: 2px solid var(--down); padding: 4px 0 4px 18px; color: var(--ice-2); max-width: 46em; }
-  .open b { color: var(--ice); }
-
-  /* the reflex does not wait */
-  .timeline { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 44px; }
-  .timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 2px;
-                      background: linear-gradient(90deg, var(--danger), var(--amber) 50%, var(--ice-3)); opacity: .7; }
-  .tick { position: relative; padding-top: 44px; }
-  .tick::before { content: ""; position: absolute; top: 7px; left: 0; width: 18px; height: 18px; border-radius: 50%;
-                  background: var(--bg); border: 2px solid var(--ice-2); }
-  .tick.red::before { border-color: var(--danger); background: var(--danger); box-shadow: 0 0 16px var(--danger); }
-  .tick.amber::before { border-color: var(--amber); }
-  .tick time { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; display: block; margin-bottom: 8px; }
-  .tick.red time { color: var(--danger); }
-  .tick b { display: block; margin-bottom: 6px; }
-  .tick span { color: var(--ice-2); font-size: 15.5px; }
-  pre.json { font: 13px/1.75 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto;
-             margin: 40px 0 0; background: var(--panel); color: var(--ice-2); }
-  pre.json .k { color: var(--ice); } pre.json .r { color: var(--danger); } pre.json .g { color: var(--up); }
-
-  /* screenshots */
-  .tabs { display: flex; gap: 8px; margin: 34px 0 18px; }
-  .tabs input { position: absolute; opacity: 0; pointer-events: none; }
-  .tabs label { cursor: pointer; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); font: 600 13px var(--mono);
-                color: var(--ice-2); letter-spacing: .04em; }
-  #t-danger:checked ~ .tabs label[for=t-danger] { background: var(--danger); border-color: var(--danger); color: #fff; }
-  #t-passage:checked ~ .tabs label[for=t-passage] { background: var(--passage); border-color: var(--passage); color: #fff; }
-  .shotset > input { position: absolute; opacity: 0; pointer-events: none; }
-  .shotset input:focus-visible ~ .tabs label { outline: 1px dashed var(--ice-3); outline-offset: 2px; }
-  .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #000; display: none;
-                  box-shadow: 0 40px 120px rgba(232,244,250,.04); }
-  #t-danger:checked ~ .shots .f-danger, #t-passage:checked ~ .shots .f-passage { display: block; }
-  .shots img { display: block; width: 100%; height: auto; }
-  .shots figcaption { border-top: 1px solid var(--line); padding: 14px 18px; color: var(--ice-2); font-size: 14.5px; }
-  .shots figcaption b { color: var(--ice); font-weight: 600; }
-
-  /* the rest */
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
-  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 36px; counter-reset: step; }
-  .step { border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; transition: border-color .2s, transform .2s; }
-  .step:hover { border-color: var(--ice-3); transform: translateY(-2px); }
-  .step::before { counter-increment: step; content: "0" counter(step); display: block; font: 12px var(--mono); color: var(--ice-3); margin-bottom: 10px; }
-  .step b { display: block; margin-bottom: 6px; }
-  .step span { color: var(--ice-2); font-size: 15px; line-height: 1.5; }
-  .audiences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 36px; }
-  .aud { border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px; transition: border-color .2s; }
-  .aud:hover { border-color: var(--ice-3); }
-  .aud b { display: block; font-size: 18px; margin-bottom: 8px; }
-  .aud span { color: var(--ice-2); font-size: 15.5px; }
-  ul.plain { list-style: none; padding: 0; margin: 0; }
-  ul.plain li { padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ice-2); }
-  ul.plain li b { color: var(--ice); font-weight: 600; }
-  pre.code { font: 14px/1.7 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto;
-             margin: 22px 0 0; background: var(--panel); }
-  pre.code .c { color: var(--ice-3); }
-  .refs li { font-size: 15.5px; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line);
-           border-radius: 14px; overflow: hidden; margin-top: 36px; }
-  .stat { background: var(--bg); padding: 24px 20px; }
-  .stat b { display: block; font: 650 clamp(26px, 3.4vw, 40px)/1.1 var(--mono); letter-spacing: -.03em; }
-  .stat span { color: var(--ice-2); font-size: 14.5px; }
-  .circuit { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 36px; }
-  .node { border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px; position: relative; }
-  .node:not(:last-child)::after { content: "→"; position: absolute; right: -9px; top: 50%; transform: translateY(-50%);
-                                  color: var(--ice-3); font-size: 14px; background: var(--bg); line-height: 1; }
-  .node:last-child { border-color: rgba(240,90,90,.5); }
-  .node small { display: block; font: 11.5px var(--mono); color: var(--ice-3); margin-bottom: 8px; letter-spacing: .04em; }
-  .node b { display: block; margin-bottom: 6px; }
-  .node span { color: var(--ice-2); font-size: 14px; line-height: 1.5; display: block; }
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; margin-top: 10px; }
-  .figure { border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
-  .figure svg { display: block; width: 100%; max-width: 320px; margin: 0 auto; }
-  .figure p { color: var(--ice-3); font-size: 13.5px; text-align: center; margin: 12px 0 0; }
-  #signals .split { grid-template-columns: .8fr 1.2fr; }
-  .eq { font: 13px/1.8 var(--mono); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; overflow-x: auto; margin: 0;
-        background: var(--panel); }
-  .eq .c { color: var(--ice-3); }
-  table.data { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 15.5px; }
-  table.data th, table.data td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  table.data th { color: var(--ice-2); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
-  table.data td.num { font-family: var(--mono); white-space: nowrap; }
-  table.data td.muted { color: var(--ice-2); }
-  .table-wrap { overflow-x: auto; }
-  dl.glossary { display: grid; grid-template-columns: 180px 1fr; gap: 0; margin: 24px 0 0; }
-  dl.glossary dt, dl.glossary dd { padding: 12px 0; border-bottom: 1px solid var(--line); margin: 0; }
-  dl.glossary dt { font-weight: 600; }
-  dl.glossary dd { color: var(--ice-2); }
-  .final { text-align: center; padding: 120px 0; }
-  .final h3 { margin: 0 auto 18px; }
-  .final .cta { justify-content: center; margin-top: 28px; }
-  footer { border-top: 1px solid var(--line); padding: 36px 0 56px; display: flex; align-items: center; gap: 12px; color: var(--ice-2); font-size: 14px; flex-wrap: wrap; }
-  footer .mark { width: 22px; height: 22px; color: var(--ice); }
-  footer .right { margin-left: auto; }
-
-  /* reveal on scroll, only when scripts run */
-  .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
-  .js .reveal.in { opacity: 1; transform: none; }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    .js .reveal { opacity: 1; transform: none; transition: none; }
-    .kicker .dot { animation: none; }
-    .bars .fill { transition: none; }
-  }
-
-  header.hero > *, .two > *, .steps > *, .audiences > *, .split > * { min-width: 0; }   /* wide code blocks scroll, not the page */
-  @media (max-width: 900px) {
-    header.hero { grid-template-columns: 1fr; padding-top: 28px; gap: 40px; }
-    .steps { grid-template-columns: 1fr 1fr; }
-    .audiences, .punch { grid-template-columns: 1fr 1fr; }
-    .stats { grid-template-columns: 1fr 1fr; }
-    .circuit { grid-template-columns: 1fr 1fr; }
-    .node:not(:last-child)::after { display: none; }
-    .split, #signals .split { grid-template-columns: 1fr; }
-    dl.glossary { grid-template-columns: 1fr; }
-    dl.glossary dt { border-bottom: 0; padding-bottom: 0; }
-    .two { grid-template-columns: 1fr; gap: 10px; }
-    .method { grid-template-columns: 1fr; }
-    .findings { grid-template-columns: 1fr 1fr; }
-    .models { grid-template-columns: 1fr; }
-    .timeline { grid-template-columns: 1fr; gap: 6px; }
-    .timeline::before { left: 8px; right: auto; top: 0; bottom: 0; width: 2px; height: auto;
-                        background: linear-gradient(180deg, var(--danger), var(--amber) 50%, var(--ice-3)); }
-    .tick { padding: 0 0 22px 40px; }
-    .tick::before { top: 4px; }
-  }
-  @media (max-width: 560px) {
-    body { font-size: 16px; }
-    .wrap { padding: 0 16px; }
-    nav .links a:not(.gh) { display: none; }
-    .steps, .audiences, .punch, .findings { grid-template-columns: 1fr; }
-    section { padding: 64px 0; }
-    .bars .row, .bars .axis { grid-template-columns: 1fr 74px; gap: 6px 12px; }
-    .bars .name { grid-column: 1 / -1; }
-    .bars .axis div:first-child { display: none; }
-    .facts { gap: 20px; }
-  }
+:root{color-scheme:dark;--bg:#000;--ice:#e8f4fa;--ice-2:#a3adb2;--ice-3:#7a8388;--line:rgba(232,244,250,.16);--danger:#f05a5a;--passage:#5b9cf5;
+  --right:#ff5a5a;--up:#4ade80;--left:#22d3ee;--down:#a78bfa;--mono:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ice);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:var(--ice);text-decoration-color:var(--ice-3);text-underline-offset:3px}a:hover{text-decoration-color:var(--ice)}
+:focus-visible{outline:2px solid var(--passage);outline-offset:3px}
+code,pre{font-family:var(--mono);font-size:.86em}
+pre{overflow-x:auto;margin:0;padding:18px 0;border-block:1px solid var(--line);line-height:1.65}
+.wrap{max-width:1120px;margin:0 auto;padding-inline:max(24px,env(safe-area-inset-left,0px))}
+.top{position:sticky;top:0;z-index:5;background:#000;border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:26px;min-height:58px}
+.top b{display:flex;align-items:center;gap:10px;font-weight:600;flex:none}.top svg{width:24px;height:24px}
+.top nav{margin-left:auto;display:flex;gap:24px;font-size:15px;overflow-x:auto;scrollbar-width:none}
+.top nav a{flex:none;color:var(--ice-2);text-decoration:none;padding:12px 0}.top nav a:hover{color:var(--ice)}
+section,.hero{padding-block:clamp(48px,7vw,92px)}section{border-top:1px solid var(--line)}
+h1{font-size:clamp(34px,5.2vw,58px);line-height:1.06;letter-spacing:-.025em;font-weight:600;margin:0;max-width:17ch;text-wrap:balance}
+h2{font-size:clamp(26px,3.2vw,36px);line-height:1.15;letter-spacing:-.015em;font-weight:600;margin:0 0 16px;max-width:26ch;text-wrap:balance}
+h3{font-size:21px;line-height:1.3;font-weight:600;margin:0 0 10px}
+p{margin:0 0 16px;max-width:68ch}.soft{color:var(--ice-2)}.note{color:var(--ice-2);font-size:15px;max-width:80ch}
+.hero{padding-bottom:clamp(28px,4vw,48px)}
+.intro{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:end}
+.intro p:last-of-type{margin:0}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.links a,.seg button,#play{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--ice-3);border-radius:4px;background:none;color:var(--ice);font:inherit;font-size:15px;text-decoration:none;cursor:pointer}
+.links a:hover,.seg button:hover,#play:hover{border-color:var(--ice)}.links a:first-child,.seg [aria-pressed=true]{background:var(--ice);color:#000;border-color:var(--ice)}
+figure{margin:0}figcaption{color:var(--ice-2);font-size:15px;margin-top:16px;max-width:92ch}figcaption b{color:var(--ice)}
+.fig{padding-bottom:clamp(48px,7vw,92px)}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;border-top:1px solid var(--line);padding-top:18px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}#play{min-width:84px;justify-content:center}
+.controls input{flex:1 1 180px;height:44px;accent-color:var(--ice)}
+canvas{display:block;width:100%}
+.under{display:grid;grid-template-columns:132px minmax(0,1fr);gap:28px;margin-top:8px}.under div{font-size:14px;color:var(--ice-2)}
+#stim{border:1px solid var(--line);aspect-ratio:1}#trace{height:132px}#say{font-variant-numeric:tabular-nums}#say.on{color:var(--danger)}
+.key{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px;color:var(--ice-2);margin-top:14px}.key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.bars{display:grid;gap:14px;margin:26px 0 12px}
+.bar{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr) minmax(0,9.5em);gap:4px 18px;align-items:center;font-size:15.5px}
+.bar .t{height:12px;position:relative;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}.bar .t i{position:absolute;inset:0 auto 0 0;background:var(--ice-3)}
+.bar .t u{position:absolute;top:-7px;bottom:-7px;width:0;border-left:1px dashed var(--ice-2)}
+.bar .n{font-variant-numeric:tabular-nums}.bar .n small{color:var(--ice-2);font-size:14px;margin-left:8px}
+.bar.hi .t i{background:var(--ice)}.bar.red .t i{background:var(--danger)}
+.exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:20px clamp(28px,5vw,72px);padding-block:44px;border-top:1px solid var(--line)}
+.exp:first-of-type{margin-top:36px}.exp .bars{margin-top:4px}.exp h4{font-size:15.5px;font-weight:600;margin:26px 0 0}.exp h4:first-child{margin:0}
+.exp .bar{grid-template-columns:minmax(0,14em) minmax(0,1fr) 4.2em}
+.sum{font-size:clamp(19px,2vw,23px);line-height:1.45;max-width:56ch}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15.5px}th,td{text-align:left;padding:11px 20px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}td:first-child{font-weight:600}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,var(--b,1fr));gap:32px clamp(28px,5vw,72px)}
+ul{margin:0;padding:0;list-style:none}li{padding:11px 0;border-top:1px solid var(--line);color:var(--ice-2)}li b{color:var(--ice);font-weight:600}.refs li{font-size:15px}
+img{max-width:100%;height:auto;display:block}
+footer{border-top:1px solid var(--line);padding-block:26px;color:var(--ice-2);font-size:15px}footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+@media(max-width:820px){.intro,.exp,.two{grid-template-columns:minmax(0,1fr)}.under{grid-template-columns:96px minmax(0,1fr);gap:18px}
+  .top .wrap{gap:18px}.bar,.exp .bar{grid-template-columns:minmax(0,1fr) auto}.bar .t{grid-row:2;grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
-<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
-<div class="navbar"><div class="wrap">
-  <nav>
-    <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#pandora"/></svg>
-    <span class="lab">Pandora Lab</span>
-    <div class="links"><a href="#coming">Passing or coming</a><a href="#research">Research</a><a href="#how">How it works</a><a href="#numbers">Science</a><a href="#start">Get started</a><a class="gh" href="https://github.com/benmaster82/facet-fly">GitHub</a></div>
-  </nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="pandora" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M56.56 8.18C55.87 8.21 55.09 8.26 54.36 8.33C53.63 8.40 52.90 8.47 52.18 8.59C51.46 8.70 50.73 8.84 50.02 9.00C49.30 9.16 48.59 9.34 47.88 9.53C47.18 9.73 46.47 9.93 45.78 10.17C45.09 10.41 44.40 10.67 43.72 10.95C43.05 11.23 42.37 11.53 41.72 11.85C41.06 12.18 40.41 12.53 39.78 12.89C39.14 13.25 38.51 13.64 37.89 14.03C37.27 14.42 36.66 14.82 36.06 15.24C35.46 15.66 34.86 16.09 34.29 16.55C33.72 17.00 33.17 17.49 32.62 17.98C32.07 18.46 31.53 18.96 31.01 19.47C30.48 19.99 29.97 20.51 29.48 21.06C28.99 21.60 28.51 22.16 28.04 22.72C27.58 23.29 27.12 23.87 26.68 24.45C26.24 25.04 25.81 25.63 25.40 26.24C24.99 26.85 24.62 27.48 24.24 28.11C23.87 28.74 23.51 29.38 23.15 30.02C22.80 30.66 22.45 31.31 22.12 31.96C21.79 32.62 21.48 33.28 21.19 33.95C20.89 34.63 20.63 35.31 20.36 35.99C20.09 36.68 19.83 37.36 19.58 38.05C19.34 38.74 19.09 39.43 18.87 40.13C18.65 40.83 18.46 41.54 18.26 42.25C18.06 42.95 17.87 43.66 17.67 44.37C17.47 45.07 17.28 45.78 17.06 46.48C16.85 47.18 16.61 47.88 16.38 48.57C16.15 49.27 15.93 49.97 15.68 50.66C15.43 51.35 15.15 52.03 14.88 52.71C14.60 53.39 14.33 54.07 14.04 54.74C13.74 55.41 13.43 56.07 13.11 56.73C12.79 57.39 12.46 58.05 12.13 58.70C11.80 59.36 11.48 60.02 11.13 60.66C10.77 61.30 10.39 61.93 10.03 62.56C9.66 63.20 9.29 63.83 8.91 64.46C8.54 65.09 8.17 65.72 7.78 66.34C7.38 66.96 6.97 67.57 6.57 68.18C6.17 68.80 5.78 69.42 5.39 70.04C5.01 70.67 4.62 71.29 4.25 71.92C3.87 72.55 3.48 73.18 3.16 73.83C2.83 74.49 2.50 75.16 2.31 75.86C2.12 76.56 1.90 77.35 2.03 78.03C2.15 78.70 2.55 79.44 3.04 79.92C3.53 80.40 4.30 80.67 4.98 80.91C5.66 81.15 6.41 81.25 7.13 81.36C7.86 81.47 8.59 81.53 9.32 81.59C10.05 81.64 10.79 81.66 11.52 81.71C12.25 81.75 12.98 81.80 13.71 81.85C14.44 81.89 15.18 81.94 15.91 81.99C16.64 82.05 17.37 82.12 18.10 82.18C18.83 82.24 19.56 82.30 20.29 82.37C21.02 82.45 21.75 82.53 22.48 82.62C23.20 82.72 23.93 82.82 24.65 82.94C25.38 83.06 26.10 83.19 26.82 83.33C27.54 83.48 28.25 83.64 28.97 83.81C29.68 83.98 30.39 84.16 31.10 84.36C31.80 84.55 32.51 84.75 33.21 84.96C33.91 85.17 34.62 85.39 35.31 85.62C36.00 85.86 36.69 86.12 37.38 86.38C38.06 86.63 38.75 86.90 39.43 87.16C40.12 87.42 40.81 87.68 41.49 87.93C42.18 88.19 42.86 88.45 43.55 88.70C44.24 88.95 44.94 89.19 45.63 89.42C46.33 89.65 47.03 89.87 47.73 90.07C48.44 90.27 49.15 90.45 49.87 90.61C50.58 90.78 51.30 90.93 52.02 91.07C52.74 91.20 53.46 91.34 54.19 91.44C54.91 91.54 55.64 91.60 56.37 91.66C57.10 91.72 57.84 91.77 58.57 91.79C59.30 91.82 60.04 91.81 60.77 91.80C61.50 91.78 62.24 91.76 62.97 91.70C63.70 91.63 64.43 91.54 65.15 91.43C65.87 91.31 66.59 91.17 67.31 91.02C68.03 90.86 68.74 90.69 69.45 90.50C70.16 90.31 70.86 90.10 71.55 89.86C72.25 89.62 72.93 89.35 73.61 89.07C74.28 88.79 74.95 88.49 75.61 88.17C76.27 87.85 76.93 87.51 77.57 87.16C78.21 86.80 78.84 86.43 79.46 86.03C80.07 85.64 80.67 85.21 81.26 84.78C81.85 84.34 82.43 83.89 83.00 83.43C83.57 82.97 84.14 82.50 84.68 82.01C85.22 81.52 85.75 81.01 86.26 80.48C86.77 79.95 87.24 79.39 87.71 78.83C88.19 78.27 88.65 77.70 89.10 77.12C89.55 76.54 89.99 75.96 90.41 75.35C90.83 74.75 91.22 74.13 91.60 73.50C91.98 72.88 92.34 72.24 92.69 71.59C93.05 70.95 93.40 70.31 93.72 69.65C94.04 68.99 94.33 68.32 94.61 67.64C94.90 66.96 95.16 66.28 95.41 65.59C95.66 64.90 95.89 64.20 96.10 63.50C96.31 62.80 96.51 62.09 96.68 61.38C96.86 60.67 97.03 59.95 97.17 59.23C97.30 58.51 97.40 57.78 97.49 57.06C97.59 56.33 97.68 55.60 97.75 54.87C97.82 54.14 97.88 53.41 97.91 52.68C97.94 51.95 97.96 51.21 97.94 50.48C97.92 49.75 97.86 49.01 97.81 48.28C97.76 47.55 97.72 46.82 97.64 46.09C97.55 45.36 97.44 44.64 97.32 43.91C97.19 43.19 97.04 42.47 96.89 41.76C96.73 41.04 96.57 40.32 96.39 39.61C96.22 38.90 96.03 38.19 95.81 37.49C95.59 36.79 95.34 36.10 95.08 35.42C94.82 34.73 94.52 34.06 94.23 33.39C93.94 32.72 93.65 32.04 93.33 31.38C93.01 30.72 92.67 30.07 92.30 29.44C91.94 28.80 91.55 28.18 91.16 27.56C90.77 26.94 90.38 26.31 89.96 25.71C89.55 25.11 89.11 24.52 88.66 23.94C88.21 23.36 87.74 22.79 87.26 22.24C86.78 21.69 86.28 21.15 85.78 20.62C85.27 20.08 84.77 19.55 84.24 19.05C83.71 18.54 83.16 18.05 82.60 17.58C82.04 17.10 81.47 16.65 80.89 16.20C80.31 15.75 79.72 15.31 79.12 14.89C78.52 14.46 77.92 14.04 77.29 13.66C76.67 13.28 76.02 12.93 75.38 12.58C74.73 12.24 74.07 11.91 73.41 11.60C72.75 11.28 72.08 10.98 71.40 10.71C70.72 10.43 70.03 10.18 69.33 9.95C68.64 9.72 67.93 9.53 67.22 9.35C66.51 9.17 65.79 9.01 65.07 8.87C64.35 8.73 63.63 8.61 62.90 8.51C62.18 8.40 61.45 8.32 60.71 8.26C59.98 8.20 59.21 8.17 58.52 8.15C57.83 8.14 57.25 8.15 56.56 8.18ZM79.13 59.95A10.83 11.61 10.8 1 0 57.85 55.90A10.83 11.61 10.8 1 0 79.13 59.95ZM88.24 45.30A3.03 10.64 169.1 1 0 94.19 44.15A3.03 10.64 169.1 1 0 88.24 45.30Z"/></symbol>
+</svg>
+<div class="top"><div class="wrap">
+  <b><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#pandora"/></svg>Pandora Lab</b>
+  <nav aria-label="Page"><a href="#webcam">Webcam test</a><a href="#experiments">Experiments</a><a href="#method">Method</a><a href="#limits">Limits</a><a href="#install">Install</a><a href="#cite">Cite</a><a href="https://github.com/benmaster82/facet-fly">GitHub</a></nav>
 </div></div>
 
-<div class="wrap">
-  <header class="hero">
+<header class="hero wrap">
+  <div class="intro">
     <div>
-      <div class="kicker"><span class="dot"></span>facet · open research · runs offline</div>
-      <h1>See your room through <span class="grad">a fly's eye.</span></h1>
-      <p class="lead">facet runs a model of the fruit fly's visual system, <b>wired neuron by neuron from its
-        connectome</b>, on your webcam, live, in the terminal. Wave a hand and its motion detectors follow you.
-        Bring something close, fast, and <b>the neuron a real fly uses to escape a swatter fires</b>. Then a small AI
-        on your own computer says what it was.</p>
-      <div class="cta">
-        <a class="btn solid" href="#start">Get started</a>
-        <a class="btn" href="https://github.com/benmaster82/facet-fly">View on GitHub</a>
-      </div>
-      <div class="facts">
-        <div><b>45,669</b>neurons</div>
-        <div><b>1.5 M</b>connections</div>
-        <div><b>0 cloud</b>all on one laptop</div>
-      </div>
+      <h1>A fruit fly's visual system, running on a webcam</h1>
+      <div class="links"><a href="https://doi.org/10.5281/zenodo.25595249">Read the report</a><a href="https://github.com/benmaster82/facet-fly">Source code</a><a href="#install">Install</a></div>
     </div>
     <div>
-      <div class="terminal" aria-label="An illustration of facet's screen: the fly eye reacting to your pointer">
-        <div class="bar"><i></i><i></i><i></i><span>facet · a fly's eye, live</span><span class="fps">721 columns</span></div>
-        <div class="status" id="status" aria-live="polite"><span id="st-main">Watching</span><span class="side" id="st-side"></span></div>
-        <div class="eyebox" id="eyebox">
-          <img src="screen-danger.png" alt="facet in a terminal: a hand coming at the camera and a DANGER alarm">
-          <canvas id="eye" aria-hidden="true"></canvas>
-        </div>
-        <div class="legend"><span class="r">→ right</span><span class="u">↑ up</span><span class="lf">← left</span><span class="d">↓ down</span></div>
-        <div class="hud">
-          <span>Motion</span><div class="meter m"><i id="m-motion"></i><u style="left:33.3%"></u></div><output id="o-motion">0.000</output>
-          <span>Looming</span><div class="meter l"><i id="m-loom"></i></div><output id="o-loom">0 / 37</output>
-          <span>Giant Fiber</span><div class="meter g" id="g-meter"><i id="m-gf"></i><u style="left:50%"></u></div><output id="o-gf">0.00</output>
-        </div>
-      </div>
-      <p class="hint">Move across the eye · press to bring something closer. An illustration in your browser, not the model.</p>
+      <p>facet simulates 45,669 neurons of the fly's optic lobe, wired from its connectome, on live video. When something
+        moves across the view or comes at the camera it raises an alarm at once. A small vision model on the same computer
+        then says what it was.</p>
+      <p class="soft">This page shows the circuit at work, the experiments that tested it, and what did not hold up.</p>
     </div>
-  </header>
+  </div>
+</header>
+
+<div class="wrap fig">
+  <figure>
+    <canvas id="net" role="img" aria-label="Seven layers of simulated neurons, from photoreceptors through the ON and OFF pathways to the motion detectors T4 and T5, the looming detectors LPLC2 and the Giant Fiber, lighting up as a dark disc moves."></canvas>
+    <div class="under">
+      <div><canvas id="stim" aria-hidden="true"></canvas></div>
+      <div><span id="say">Loading the recording…</span><canvas id="trace" role="img" aria-label="Giant Fiber over time for the three stimuli. Peaks: approaching 1.86, passing 0.01, moving away 0.29. The alarm limit is 0.8."></canvas></div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="seg" role="group" aria-label="Stimulus"><button type="button" data-k="approach" aria-pressed="true">Approaching</button><button type="button" data-k="pass" aria-pressed="false">Passing</button><button type="button" data-k="recede" aria-pressed="false">Moving away</button></div>
+      <button type="button" id="play">Pause</button>
+      <input type="range" id="time" min="0" max="74" step="1" value="0" aria-label="Time in the recording">
+    </div>
+    <div class="key"><span><i style="background:var(--ice)"></i>above rest</span><span><i style="background:var(--passage)"></i>below rest</span><span>T4 and T5, direction of motion:</span><span><i style="background:var(--right)"></i>right</span><span><i style="background:var(--up)"></i>up</span><span><i style="background:var(--left)"></i>left</span><span><i style="background:var(--down)"></i>down</span></div>
+    <figcaption><b>Activity recorded from the model, played about four times slower.</b> A dark disc approaches, passes or moves
+      away in 0.9 s, on a plain ground. Each dot is one neuron: its voltage minus the value at rest, scaled to the largest in
+      its layer. Seven of the simulated cell types are shown, then the 37 looming detectors and the Giant Fiber. The lines are some of
+      the circuit's connections, drawn at random. The ground changes too, because facet evens out the brightness of every frame, as it does live. The
+      alarm stays on once raised. The stimulus is an ideal one, chosen to show the mechanism; real scenes are below.</figcaption>
+  </figure>
 </div>
 
-<section id="coming">
-  <div class="wrap">
-    <h2 class="reveal">Passing or coming?</h2>
-    <h3 class="reveal">Same object. Same speed. <em>Only the approach</em> makes the escape neuron fire.</h3>
-    <p class="muted big reveal">We moved a dark phone in front of the webcam in five ways and recorded the Giant
-      Fiber, the fly's escape neuron, in each. A pixel-difference detector sees roughly the same thing every time:
-      pixels changing. In these clean clips, the fly tells them apart.</p>
-    <div class="bars reveal" data-max="2.4" data-ref="0.8" data-ref-label="alarm 0.8" role="img" aria-label="Giant Fiber peak for five clips: brought close fast 2.26 (danger); fast pass sideways 0.70; normal pass 0.13; nothing moving 0.04; taken away fast 0.03. The alarm threshold is 0.8.">
-      <div class="row hit" title="Giant Fiber peak 2.26, above the 0.8 threshold: danger"><div class="name">Brought close fast, stopping 15 cm from the lens</div><div class="track"><div class="fill" data-v="2.26"></div></div><div class="val">2.26<small>danger</small></div></div>
-      <div class="row" title="Giant Fiber peak 0.70, below 0.8: no alarm"><div class="name">Fast pass sideways, close to the lens, blurred</div><div class="track"><div class="fill" data-v="0.70"></div></div><div class="val">0.70<small>no alarm</small></div></div>
-      <div class="row" title="Giant Fiber peak 0.13: no alarm"><div class="name">Normal pass sideways</div><div class="track"><div class="fill" data-v="0.13"></div></div><div class="val">0.13<small>no alarm</small></div></div>
-      <div class="row" title="Giant Fiber peak 0.04: no alarm"><div class="name">Nothing moving</div><div class="track"><div class="fill" data-v="0.04"></div></div><div class="val">0.04<small>no alarm</small></div></div>
-      <div class="row" title="Giant Fiber peak 0.03: no alarm"><div class="name">Taken away fast from 15 cm</div><div class="track"><div class="fill" data-v="0.03"></div></div><div class="val">0.03<small>no alarm</small></div></div>
-      <div class="axis"><div>Giant Fiber peak</div><div><span>0</span><span>1</span><span>2</span></div><div></div></div>
-    </div>
-    <details class="table reveal">
-      <summary>Show as a table</summary>
-      <div class="table-wrap">
-      <table class="data">
-        <thead><tr><th>Clip, a dark phone in front of the webcam</th><th>Giant Fiber peak</th><th>Alarm (0.8)</th></tr></thead>
-        <tbody>
-          <tr><td>Brought close fast, stopping 15 cm from the lens</td><td class="num">2.26</td><td>danger</td></tr>
-          <tr><td>Fast pass sideways, close to the lens, blurred</td><td class="num">0.70</td><td class="muted">no</td></tr>
-          <tr><td>Normal pass sideways</td><td class="num">0.13</td><td class="muted">no</td></tr>
-          <tr><td>Nothing moving</td><td class="num">0.04</td><td class="muted">no</td></tr>
-          <tr><td>Taken away fast from 15 cm</td><td class="num">0.03</td><td class="muted">no</td></tr>
-        </tbody>
-      </table>
-      </div>
-    </details>
-    <p class="muted reveal" style="margin-top:28px"><b>In everyday use it is less clean.</b> In a guided session with eight
-      objects, danger fired for 18 of 24 approaches, but also for 10 of 16 sideways passes and 3 of 4 changes of light.
-      This is what the circuit is meant to do:</p>
-    <div class="punch">
-      <div class="reveal"><b>Sideways is not danger.</b>Something sliding past moves outward on one side of the eye only.</div>
-      <div class="reveal"><b>Away is not danger.</b>Something leaving shrinks: its edges move inward.</div>
-      <div class="reveal"><b>Coming is.</b>Something on a collision course grows on every side at once. That is what LPLC2 waits for.</div>
-    </div>
-  </div>
-</section>
+<section id="webcam"><div class="wrap">
+  <h2>On a real webcam the circuit is less selective</h2>
+  <p>A dark phone was moved in front of the camera in five ways. In these clean clips only the fast approach crosses the
+    alarm limit.</p>
+  <div class="bars" id="clips"></div>
+  <p class="note">Peak of the Giant Fiber in each clip. Dashed: the alarm limit, 0.8.</p>
+  <h3 style="margin-top:44px">In a guided session with eight objects, danger also fired on other movements</h3>
+  <div class="bars" id="session"></div>
+  <p class="note">Gestures followed by a danger alarm within 4.5 s of the cue. The gestures were cued, not timed, so these are rough figures.
+    In practice, danger means a large and fast movement near the camera, not only an approach.</p>
+</div></section>
 
-<section id="reflex">
-  <div class="wrap">
-    <h2 class="reveal">The reflex does not wait</h2>
-    <h3 class="reveal">The fly jumps first. The AI names it after.</h3>
-    <p class="muted big reveal">The fly cannot tell <i>what</i> it saw, and it does not need to. The alarm goes out at
-      once; only then is a picture handed to d1, a compact vision model, which picks a name from a list you choose. The
-      fly keeps watching while d1 works, so a second danger is never lost.</p>
-    <div class="timeline">
-      <div class="tick red reveal"><time>0.14 s</time><b>DANGER</b><span>The Giant Fiber crosses 0.8. facet raises the alarm, 0.14 s after the camera saw the peak.</span></div>
-      <div class="tick amber reveal"><time>+1.13 s</time><b>“hand”, 97%</b><span>d1-2B, served locally by Pithos, has looked at the picture of the peak and answered.</span></div>
-      <div class="tick reveal"><time>always</time><b>Still watching</b><span>The fly never pauses for d1: the next approach gets its own alarm.</span></div>
-    </div>
-<pre class="json reveal"><span class="k">{"event": "reflex"</span>, "id": 11, "kind": <span class="r">"danger"</span>, "signal": 1.004, "delay_s": 0.14, "camera_fps": 23.6, ...}
-<span class="k">{"event": "identified"</span>, "id": 11, "kind": <span class="r">"danger"</span>, "d1": {"label": <span class="g">"hand"</span>, "p": 0.971, ...}, "latency_s": 1.13, ...}</pre>
-    <p class="muted reveal" style="margin-top:14px;font-size:15px">Two real lines from <code>--json</code>, from the hand in the screenshot below.
-      Every alarm gives both, with the same <code>id</code>.</p>
-  </div>
-</section>
+<section id="experiments"><div class="wrap">
+  <h2>Three experiments, each against a simpler method</h2>
+  <p class="sum">A trained readout of the motion signals was useful. The connectome itself has not yet done better than a simple
+    alternative.</p>
 
-<section id="research">
-  <div class="wrap">
-    <h2 class="reveal">The experiment behind it</h2>
-    <a class="paper reveal" href="https://github.com/benmaster82/fly-corridor"><b>fly-corridor</b> · open benchmark · MIT · data and code on GitHub →</a>
-    <h3 class="reveal">Does a fly's reflex help a slow AI avoid collisions? We measured it.</h3>
-    <p class="muted big reveal">Language and vision models take a second or more to decide, and the world does not wait.
-      fly-corridor puts a small simulated drone in a corridor of hanging and thrown balls, lets a slow planner steer it,
-      and measures what a fast, insect-inspired reflex adds. facet is the live version of the same idea.</p>
-    <div class="method">
-      <figure class="replay reveal">
-        <img src="https://raw.githubusercontent.com/benmaster82/fly-corridor/main/docs/replay.gif" width="708" height="560" loading="lazy"
-             alt="The same corridor flown three times: a planner that takes 1 s, the reflex alone, and both together; under each, the drone's fly eye">
-        <figcaption>One corridor, flown three times: a planner that takes 1 s (5 collisions), the trained reflex alone (5),
-          both together (1). One example, not the average.</figcaption>
-      </figure>
-      <dl class="setup reveal">
-        <dt>The body</dt><dd>A small drone flies ahead at 1.2 m/s and can only move sideways. Still balls hang in the way,
-          others are thrown at it at 3 to 6 m/s, and the light changes.</dd>
-        <dt>The slow level</dt><dd>A planner picks a lane, but its answer arrives late: a script with a chosen delay
-          (0.1 to 2.5 s), or <b>real models</b> through Pithos: d1-2B looking at pictures, or LFM3-1.7B told the scene.</dd>
-        <dt>The fast level</dt><dd>The same <b>721-ommatidia eye</b> and T4/T5 motion signals as facet, from FlyVis or from
-          a classic 1950s motion detector, feed a reflex that can take over the body for 0.8 s and jump aside.</dd>
-        <dt>The method</dt><dd>Every condition flies the same corridors, 30 s each. Differences are paired, with 95%
-          bootstrap intervals; thresholds are calibrated on corridors kept apart; every run is in the repository.</dd>
-      </dl>
-    </div>
-
-    <div class="bars reveal" data-max="5" data-ref="3.82" data-ref-label="planner alone 3.82" role="img" style="margin-top:56px"
-         aria-label="Collisions per 30 s run, 60 corridors, scripted planner at 1 s and 2.5 s: planner alone 3.82; connectome with the looming circuit 4.20; classic detector with the looming circuit 3.81; plain motion sensor 3.19; connectome with the circuit and LC4 3.07; classic detector with the circuit and LC4 2.81; connectome with a trained readout 1.53; classic detector with a trained readout 1.41.">
-      <div class="row ref" title="3.82 collisions per run: the reference"><div class="name">Planner alone, no reflex</div><div class="track"><div class="fill" data-v="3.82"></div></div><div class="val">3.82<small>reference</small></div></div>
-      <div class="row" title="+0.38 [+0.17, +0.59] against the planner alone"><div class="name">Connectome + hand-built looming circuit</div><div class="track"><div class="fill" data-v="4.20"></div></div><div class="val">4.20<small>+0.38</small></div></div>
-      <div class="row" title="−0.01 [−0.26, +0.23] against the planner alone"><div class="name">Classic detector + hand-built looming circuit</div><div class="track"><div class="fill" data-v="3.81"></div></div><div class="val">3.81<small>−0.01</small></div></div>
-      <div class="row" title="−0.62 [−1.00, −0.24], with about 16 false jumps a run"><div class="name">Plain motion sensor</div><div class="track"><div class="fill" data-v="3.19"></div></div><div class="val">3.19<small>−0.62</small></div></div>
-      <div class="row" title="−0.75 [−1.10, −0.40] against the planner alone"><div class="name">Connectome + circuit with LC4</div><div class="track"><div class="fill" data-v="3.07"></div></div><div class="val">3.07<small>−0.75</small></div></div>
-      <div class="row" title="−1.01 [−1.37, −0.66] against the planner alone"><div class="name">Classic detector + circuit with LC4</div><div class="track"><div class="fill" data-v="2.81"></div></div><div class="val">2.81<small>−1.01</small></div></div>
-      <div class="row best" title="−2.28 [−2.62, −1.94] against the planner alone"><div class="name">Connectome + trained readout</div><div class="track"><div class="fill" data-v="1.53"></div></div><div class="val">1.53<small>−2.28</small></div></div>
-      <div class="row best" title="−2.41 [−2.73, −2.09] against the planner alone"><div class="name">Classic detector + trained readout</div><div class="track"><div class="fill" data-v="1.41"></div></div><div class="val">1.41<small>−2.41</small></div></div>
-      <div class="axis"><div>Collisions per 30 s run</div><div><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div><div>vs planner</div></div>
-    </div>
-    <p class="muted reveal" style="margin-top:14px;font-size:14.5px">60 new corridors, scripted planner at 1 s and 2.5 s (averaged), the reflex told the
-      planner's map of the balls. Hover a row for its 95% interval. The trained readout is a small network (48 hidden units)
-      reading the same T4/T5 maps, trained on 160 other corridors.</p>
-
-    <div class="findings">
-      <div class="finding yes reveal"><small>Found</small><b>A trained readout cuts a slow planner's collisions by about 60%.</b><span>With a simulated planner and with two real models.</span></div>
-      <div class="finding no reveal"><small>Not found</small><b>The hand-built looming circuit does not help.</b><span>The motion signals carried the warning; the circuit did not get it out in time.</span></div>
-      <div class="finding no reveal"><small>Not found</small><b>No measurable advantage from the connectome</b><span>over a classic motion detector from the 1950s: +0.12 [−0.06, +0.31].</span></div>
-      <div class="finding no reveal"><small>Not shown</small><b>That the planner adds much to such a reflex.</b><span>With the best connectome reflex, flying straight is almost as good.</span></div>
-    </div>
-
-    <div class="models">
-      <div class="model reveal"><div class="who"><b>d1-2B sees, a script plans</b>2.1 s to decide · 10 corridors · −2.6 [−3.5, −1.7]</div><div class="nums"><s>3.9</s><i>→</i>1.3</div></div>
-      <div class="model reveal"><div class="who"><b>LFM3-1.7B plans, told the scene</b>1.2 s to decide · 10 corridors · −2.5 [−3.2, −1.8]</div><div class="nums"><s>4.3</s><i>→</i>1.8</div></div>
-    </div>
-    <p class="muted reveal" style="margin-top:14px;font-size:14.5px">Collisions per run, alone and with the trained reflex, real models on a laptop
-      (GTX 1650 Max-Q). With either model the reflex helped in all ten corridors.</p>
-
-    <p class="open reveal"><b>The open question.</b> facet's live screen still uses the hand-built LPLC2 and Giant Fiber,
-      which the corridor found too slow for a drone. Whether a readout trained on real webcam clips does better outside
-      the simulator has not been tested yet. The corridor is a simulation built for this question, with a drone's body,
-      not a fly's.</p>
-    <div class="cta reveal" style="margin-top:30px">
-      <a class="btn solid" href="https://github.com/benmaster82/fly-corridor">Read the experiment</a>
-      <a class="btn" href="https://github.com/benmaster82/fly-corridor#quick-start">Run it: no GPU, no camera</a>
-    </div>
-  </div>
-</section>
-
-<section id="screens">
-  <div class="wrap">
-    <h2 class="reveal">In the terminal</h2>
-    <h3 class="reveal">Real screenshots, from a live webcam.</h3>
-    <div class="shotset reveal">
-      <input type="radio" name="shot" id="t-danger" checked>
-      <input type="radio" name="shot" id="t-passage">
-      <div class="tabs"><label for="t-danger">▲ DANGER</label><label for="t-passage">● PASSAGE</label></div>
-      <div class="shots">
-        <figure class="f-danger">
-          <img src="screen-danger.png" width="1580" height="938" loading="lazy"
-               alt="facet in a terminal: a hand coming at the camera, coloured by motion in the fly eye, and a DANGER alarm while d1 is still identifying it">
-          <figcaption><b>Danger.</b> A hand comes at the camera: the Giant Fiber peaks at 1.0, above its 0.8
-            threshold, and DANGER is on at once, while d1 is still looking. A second later it said hand, 97%.</figcaption>
-        </figure>
-        <figure class="f-passage">
-          <img src="screen-passage.png" width="1580" height="938" loading="lazy"
-               alt="facet in a terminal: T4/T5 above their limit and a PASSAGE alarm that d1 calls face">
-          <figcaption><b>Passage.</b> Something crosses the view: T4/T5 rise above their limit, each column
-            coloured by the direction it sees, while LPLC2 and the Giant Fiber stay low. d1 says face.</figcaption>
-        </figure>
-      </div>
-    </div>
-    <p class="muted reveal" style="margin-top:22px">facet on a live webcam in a lit room, at 26 to 30 frames a second.
-      d1's answers are left exactly as it gave them.</p>
-  </div>
-</section>
-
-<section id="how">
-  <div class="wrap">
-    <h2 class="reveal">How it works</h2>
-    <h3 class="reveal">From the camera to the escape neuron, 20 milliseconds at a time.</h3>
-    <div class="steps">
-      <div class="step reveal"><b>The eye</b><span>The camera picture is sampled by the fly's 721 ommatidia over its 150° field of view.</span></div>
-      <div class="step reveal"><b>The optic lobe</b><span>FlyVis simulates about 45,000 neurons of 65 types, wired from the connectome, every 20 ms.</span></div>
-      <div class="step reveal"><b>Motion</b><span>T4 and T5 detect moving edges, bright and dark, in four directions. Any movement: <i>passage</i>.</span></div>
-      <div class="step reveal"><b>Looming</b><span>37 LPLC2 cells detect expansion and drive the Giant Fiber, with FlyWire's synapse counts. Something incoming: <i>danger</i>.</span></div>
-      <div class="step reveal"><b>What it was</b><span>d1-2B, served by Pithos on the GPU, looks at the picture and picks a label in about a second.</span></div>
-    </div>
-    <p class="muted reveal" style="margin-top:26px">The fly runs on the CPU, as a sparse matrix: PyTorch is needed only
-      once, to convert the published network. The screen also shows the science underneath: the eight T4/T5 subtypes
-      (ON and OFF), the flow over the whole eye, where the looming detectors look, and the Giant Fiber's rise time.
-      With <code>--json</code> every alarm and every signal can be recorded or sent to another program.</p>
-  </div>
-</section>
-
-<section id="numbers">
-  <div class="wrap">
-    <h2 class="reveal">The model in numbers</h2>
-    <h3 class="reveal">A whole optic lobe, simulated fifty times a second.</h3>
-    <div class="stats reveal">
-      <div class="stat"><b data-count="721">721</b><span>columns of the compound eye, one per ommatidium</span></div>
-      <div class="stat"><b data-count="65">65</b><span>cell types, from photoreceptors to T4 and T5</span></div>
-      <div class="stat"><b data-count="45669">45,669</b><span>neurons simulated at every step</span></div>
-      <div class="stat"><b data-count="1513231">1,513,231</b><span>connections, wired from the connectome</span></div>
-      <div class="stat"><b data-count="3693">3,693</b><span>parameters, shared by cells of the same type</span></div>
-      <div class="stat"><b>20 ms</b><span>per simulation step: 50 steps per second of video</span></div>
-      <div class="stat"><b data-count="37">37</b><span>LPLC2 looming detectors, each looking at 30° of the eye</span></div>
-      <div class="stat"><b>5.17</b><span>synapses per LPLC2 onto the Giant Fiber, in FlyWire v783</span></div>
-    </div>
-    <p class="muted reveal" style="margin-top:22px">FlyVis's networks take their wiring from the connectome and learn the
-      rest, such as synaptic strengths and time constants, by being trained to compute optic flow. facet uses network
-      0 of the 50 published ones: in it all eight T4/T5 subtypes are direction selective and T4 and T5 agree, and it
-      is also the best of the 50 on validation.</p>
-  </div>
-</section>
-
-<section id="circuit">
-  <div class="wrap">
-    <h2 class="reveal">The circuit</h2>
-    <h3 class="reveal">From light to escape, the path a looming shadow takes.</h3>
-    <div class="circuit">
-      <div class="node reveal"><small>RETINA</small><b>R1–R6</b><span>Photoreceptors, one set per ommatidium, sense the light.</span></div>
-      <div class="node reveal"><small>LAMINA</small><b>L1, L2, L3</b><span>Split the signal: L1 mainly into the ON pathway, L2 and L3 mainly into the OFF pathway.</span></div>
-      <div class="node reveal"><small>MEDULLA</small><b>Mi1, Tm3, Mi4, Mi9 · Tm1, Tm2, Tm4, Tm9</b><span>Delay and compare neighbouring points of the image.</span></div>
-      <div class="node reveal"><small>LOBULA PLATE</small><b>T4 (ON) · T5 (OFF)</b><span>The motion detectors: four subtypes each, one per direction.</span></div>
-      <div class="node reveal"><small>LOBULA</small><b>LPLC2</b><span>Respond only to outward motion in all directions: something expanding.</span></div>
-      <div class="node reveal"><small>ESCAPE</small><b>Giant Fiber</b><span>A descending neuron that triggers the fly's fastest take-off.</span></div>
-    </div>
-    <p class="muted reveal" style="margin-top:22px">FlyVis simulates the circuit up to T4 and T5, including the medulla cells
-      above. LPLC2 and the Giant Fiber are built on top by facet. LC4, the Giant Fiber's other visual input, is not
-      modelled.</p>
-  </div>
-</section>
-
-<section id="lplc2">
-  <div class="wrap split">
+  <article class="exp">
     <div>
-      <h2 class="reveal">How LPLC2 sees danger</h2>
-      <h3 class="reveal">Four arms, one rule: everything must move outward at once.</h3>
-      <p class="muted reveal">Each LPLC2 cell spreads four dendritic arms across the four layers of the lobula plate, where
-        T4 and T5 of one direction live. Each arm extends the way its layer's motion points, so it is excited by edges
-        moving outward from the cell's centre, and inhibited, through LPi interneurons, by edges moving inward.</p>
-      <p class="muted reveal">An object sliding past moves outward on one side only; an object coming straight at the eye
-        grows on every side. facet takes the geometric mean of the four arms, so the cell answers only when all four
-        are driven together, as Klapoetke and colleagues found in real flies.</p>
-    </div>
-    <div class="figure reveal">
-      <svg viewBox="0 0 200 200" role="img" aria-label="An LPLC2 cell with four arms; an expanding edge drives all four">
-        <g fill="none" stroke="currentColor" style="color:var(--ice)">
-          <circle cx="100" cy="100" r="46" stroke-opacity=".9" stroke-width="1.5" stroke-dasharray="4 4">
-            <animate attributeName="r" values="14;86" dur="2.6s" repeatCount="indefinite"/>
-            <animate attributeName="stroke-opacity" values="1;0" dur="2.6s" repeatCount="indefinite"/>
-          </circle>
-          <circle cx="100" cy="100" r="78" stroke-opacity=".25"/>
-        </g>
-        <g stroke-width="3" stroke-linecap="round" fill="none">
-          <line x1="108" y1="100" x2="170" y2="100" stroke="var(--right)"/>
-          <line x1="100" y1="92" x2="100" y2="30" stroke="var(--up)"/>
-          <line x1="92" y1="100" x2="30" y2="100" stroke="var(--left)"/>
-          <line x1="100" y1="108" x2="100" y2="170" stroke="var(--down)"/>
-        </g>
-        <g stroke-width="1.5" fill="none">
-          <path d="M148 100 l-8 -6 M148 100 l-8 6" stroke="var(--right)"/><path d="M100 52 l-6 8 M100 52 l6 8" stroke="var(--up)"/>
-          <path d="M52 100 l8 -6 M52 100 l8 6" stroke="var(--left)"/><path d="M100 148 l-6 -8 M100 148 l6 -8" stroke="var(--down)"/>
-        </g>
-        <circle cx="100" cy="100" r="7" fill="var(--ice)"/>
-      </svg>
-      <p>One LPLC2 cell, its four arms, each tuned to one direction, and an expanding edge (dashed) pushing outward along all of them.</p>
-    </div>
-  </div>
-</section>
-
-<section id="signals">
-  <div class="wrap split">
-    <div>
-      <h2 class="reveal">The signals</h2>
-      <h3 class="reveal">What facet computes, every 20 milliseconds.</h3>
-      <p class="muted reveal">All of it comes out of the simulation; nothing is fitted to the webcam. The same numbers are
-        written by <code>--json --stream</code>, ten times a second.</p>
-    </div>
-<pre class="eq reveal"><span class="c">passage    T4/T5 mean − its 20th percentile over 10 s</span>
-           alarm above +0.008
-           <span class="c">(higher in the dark, where camera noise looks like motion)</span>
-
-<span class="c">LPLC2      geometric mean of the 4 arms</span>
-arm        Σ outward T4/T5 − Σ inward T4/T5
-
-<span class="c">Giant      τ dV/dt = 5.17 · Σ LPLC2 − V,  τ = 20 ms</span>
-<span class="c">Fiber</span>      alarm above 0.8
-
-<span class="c">whole      translation = mean vᵢ</span>
-<span class="c">field</span>      expansion   = mean vᵢ · r̂ᵢ
-           rotation    = mean vᵢ · θ̂ᵢ
-
-<span class="c">ON share   Σ T4 / Σ (T4 + T5)</span></pre>
-  </div>
-</section>
-
-<section id="cost">
-  <div class="wrap">
-    <h2 class="reveal">What it costs</h2>
-    <h3 class="reveal">Being a fly is expensive. That is the point.</h3>
-    <div class="table-wrap reveal">
-    <table class="data">
-      <thead><tr><th>On a laptop (i5-10500H, GTX 1650 Max-Q 4 GB)</th><th>Cost</th></tr></thead>
-      <tbody>
-        <tr><td>The fly, on one CPU core</td><td class="num">≈0.34 s per second of video</td></tr>
-        <tr><td>d1-2B in Pithos, Vulkan, one 256 px picture</td><td class="num">≈0.9 s, ≈180 tokens</td></tr>
-        <tr><td>For comparison: a pixel-difference motion detector</td><td class="num">0.7 ms per frame</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p class="muted reveal" style="margin-top:18px">Hundreds of times the cost of a simple motion detector. What it buys
-      is the biology, and a first, imperfect answer to whether something is passing or coming.</p>
-  </div>
-</section>
-
-<section id="glossary">
-  <div class="wrap">
-    <h2 class="reveal">Glossary</h2>
-    <h3 class="reveal">The words on the screen.</h3>
-    <dl class="glossary reveal">
-      <dt>Ommatidium</dt><dd>One of the units of the compound eye, each with its own lens; the fly's "pixel". facet's eye has 721.</dd>
-      <dt>Connectome</dt><dd>The complete wiring diagram of a nervous system, neuron by neuron and synapse by synapse, mapped from electron microscopy.</dd>
-      <dt>T4 and T5</dt><dd>The fly's elementary motion detectors. T4 responds to brightening (ON) edges, T5 to darkening (OFF) ones; each comes in four subtypes, one per direction.</dd>
-      <dt>Optic flow</dt><dd>The pattern of motion across the whole eye: sliding when the scene moves, expanding when something approaches.</dd>
-      <dt>Looming</dt><dd>An object growing fast in the visual field: something on a collision course.</dd>
-      <dt>LPLC2</dt><dd>Lobula plate / lobula columnar neurons of type 2: looming detectors that need outward motion in every direction.</dd>
-      <dt>Giant Fiber</dt><dd>A pair of very large descending neurons (DNp01) that trigger the fly's fastest escape take-off.</dd>
-      <dt>d1-2B</dt><dd>A 2-billion-parameter decision model by Liquid AI: it answers questions about a picture with probabilities, choosing among given options.</dd>
-    </dl>
-  </div>
-</section>
-
-<section id="who">
-  <div class="wrap">
-    <h2 class="reveal">Who it's for</h2>
-    <h3 class="reveal">For anyone who wants to show, teach or explore how a small brain sees.</h3>
-    <div class="audiences">
-      <div class="aud reveal"><b>Museums and science communication</b><span>A live, hands-on exhibit: visitors move in front of the camera and watch a fly's neurons respond.</span></div>
-      <div class="aud reveal"><b>Teachers and students</b><span>Neuroscience, biology and computer vision, with real data from a connectome-based model on real scenes.</span></div>
-      <div class="aud reveal"><b>Researchers</b><span>A quick testbed for looming, ON/OFF pathways and escape timing on natural video.</span></div>
-      <div class="aud reveal"><b>Local-AI developers</b><span>A fast, cheap detector decides <i>when</i> to look; a larger model decides <i>what</i>. All on one laptop.</span></div>
-      <div class="aud reveal"><b>Makers and artists</b><span>Custom labels and JSON output plug facet into installations, logs and other programs.</span></div>
-      <div class="aud reveal"><b>Not for surveillance</b><span>A motion sensor costing a few euros detects movement far more cheaply. facet is about the biology.</span></div>
-    </div>
-  </div>
-</section>
-
-<section id="start">
-  <div class="wrap two">
-    <div>
-      <h2 class="reveal">Get started</h2>
-      <h3 class="reveal">Windows, a GPU for d1, a webcam.</h3>
-      <ul class="plain reveal">
-        <li><b>GPU</b> for d1, through Vulkan; the fly runs on the CPU</li>
-        <li><b>Python</b> 3.12</li>
-        <li><b>Disk</b> about 2 GB with d1, a few more while the fly is converted</li>
-        <li><b>Pithos</b> from its releases page</li>
-      </ul>
+      <h3>Does a fast reflex help a slow planner avoid collisions?</h3>
+      <p class="soft">A simulated drone flies down a corridor of hanging and thrown balls. A planner chooses the lane, but its answer comes 1 or
+        2.5 s late. A reflex reading the fly's motion signals can take over and jump aside.</p>
+      <p><b>Yes, with a trained readout:</b> about 60% fewer collisions, and the same direction with two real models as planner. The
+        hand-built looming circuit did not help, and the connectome did no better than a classic motion detector (difference +0.12,
+        95% interval −0.06 to +0.31).</p>
+      <p><a href="https://github.com/benmaster82/fly-corridor">fly-corridor: code and every run</a></p>
     </div>
     <div>
-<pre class="code reveal"><span class="c"># environment, the fly and d1-2B</span>
+      <h4>Collisions per 30 s run, 60 corridors. Fewer is better</h4>
+      <div class="bars" id="corridor"></div>
+      <p class="note">Difference from the planner alone, with 95% intervals: connectome, trained −2.28 [−2.62, −1.94]; classic detector, trained −2.41 [−2.73, −2.09];
+        connectome, hand-built +0.38 [+0.17, +0.59]; classic detector, hand-built −0.01 [−0.26, +0.23].</p>
+    </div>
+  </article>
+
+  <article class="exp">
+    <div>
+      <h3>Can the fly choose where to look?</h3>
+      <p class="soft">An object detector is slow, so it helps to show it only part of each frame. The fly picks 6 of 48 cells and is compared
+        with a classic motion filter, and with the same system reading the light alone, without neurons.</p>
+      <p><b>With a moving camera, about as well as the filter; with a still webcam, worse.</b> In both cases the version without
+        neurons did better than the fly.</p>
+      <p><a href="https://github.com/benmaster82/facet-fly/tree/main/experiments/regions">experiments/regions: method, code, limits</a></p>
+    </div>
+    <div>
+      <h4>Still webcam, 8 recordings. Share of the chosen area on the target</h4>
+      <div class="bars" id="still"></div>
+      <h4>Camera mostly moving, 57 DAVIS videos</h4>
+      <div class="bars" id="moving"></div>
+      <p class="note">Fly minus filter, in points, with 95% intervals: −8.5 [−12.4, −4.6] with the still webcam, +3.4 [0.0, +7.2] on DAVIS.</p>
+    </div>
+  </article>
+
+  <article class="exp">
+    <div>
+      <h3>Does the fly's report help the vision model?</h3>
+      <p class="soft">d1-2B names the object in the picture of the alarm. It was asked again with a sentence saying what the fly had felt, for example
+        that something dark was approaching fast.</p>
+      <p><b>No.</b> It named the right object about as often with the report as without it.</p>
+      <p><a href="https://github.com/benmaster82/facet-fly#fusion-experimental">Fusion, in the README</a></p>
+    </div>
+    <div>
+      <h4>Alarms named correctly, composed clips, of 46</h4>
+      <div class="bars" id="fusion1"></div>
+      <h4>Real webcam, of 91</h4>
+      <div class="bars" id="fusion2"></div>
+    </div>
+  </article>
+</div></section>
+
+<section id="method"><div class="wrap">
+  <h2>From the camera to the escape neuron, every 20 ms</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Stage</th><th>What is simulated</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Eye</td><td>721 ommatidia sample the centre square of the frame, stretched over 150°</td><td>FlyVis</td></tr>
+      <tr><td>Optic lobe</td><td>45,669 neurons of 65 cell types and 1,513,231 connections, from photoreceptors to T4 and T5</td><td>FlyVis, network 0 of 50</td></tr>
+      <tr><td>Motion</td><td>T4 answers to brightening edges and T5 to darkening ones, in four directions each. A rise above rest is a <i>passage</i></td><td>FlyVis; the limit is ours</td></tr>
+      <tr><td>Looming</td><td>37 LPLC2 cells, each the geometric mean of four arms: they answer when edges move outward on every side</td><td>Our construction, after Klapoetke et al.</td></tr>
+      <tr><td>Escape</td><td>The Giant Fiber sums them with a 20 ms time constant. Above 0.8 it is a <i>danger</i></td><td>Our construction, synapse counts from FlyWire</td></tr>
+      <tr><td>Name</td><td>d1-2B looks at the picture of the peak and picks one of your labels, about a second later</td><td>Liquid AI, served by Pithos</td></tr>
+    </tbody>
+  </table></div>
+  <div class="two" style="margin-top:44px">
+    <div>
+      <h3>Signals</h3>
+<pre>passage   mean(T4, T5) − its 20th percentile
+          over 10 s;  alarm above 0.008
+
+arm       Σ outward − Σ inward  (T4 + T5)
+LPLC2     geometric mean of the 4 arms
+
+Giant     τ dV/dt = 5.17 · Σ LPLC2 − V
+Fiber     τ = 20 ms;  alarm above 0.8</pre>
+    </div>
+    <div>
+      <h3>Cost on a laptop</h3>
+      <table><tbody>
+        <tr><td>The fly, one CPU core</td><td class="num">0.34 s per second of video</td></tr>
+        <tr><td>d1-2B, GTX 1650 Max-Q</td><td class="num">about 1.1 s per picture</td></tr>
+        <tr><td>Pixel-difference detector</td><td class="num">0.7 ms per frame</td></tr>
+      </tbody></table>
+      <p class="note" style="margin-top:14px">Intel Core i5-10500H. At 30 frames per second a plain motion detector is about 16 times cheaper than the fly: facet is for studying and showing
+        the circuit, not for surveillance.</p>
+    </div>
+  </div>
+  <figure style="margin-top:52px">
+    <img src="screen-danger.png" width="1580" height="938" loading="lazy" alt="facet in a terminal: a hand coming at the camera and a DANGER alarm while the vision model is still looking">
+    <figcaption><b>The program, on a live webcam.</b> A hand comes at the camera and the Giant Fiber peaks at 1.0. The alarm is on while d1 is still
+      looking; a second later it said <i>hand</i>, 97%.</figcaption>
+  </figure>
+</div></section>
+
+<section id="limits"><div class="wrap two">
+  <h2>What this does not show</h2>
+  <ul>
+    <li><b>A model, not a recording.</b> FlyVis is validated on known properties of the neurons; nothing here was measured in a fly.</li>
+    <li><b>The danger circuit is ours.</b> LC4, the Giant Fiber's other visual input, is not modelled.</li>
+    <li><b>Danger is not only approaches.</b> Sideways passes and changes of light set it off too.</li>
+    <li><b>Slow or light objects can be missed</b>, and in the dark the camera's noise gives false passages.</li>
+    <li><b>Small samples.</b> The webcam tests come from one person and one laptop; the corridor is a simulation built for its question.</li>
+    <li><b>Negative results have limits as well.</b> They concern this network, read in these ways, not the connectome in general.</li>
+  </ul>
+</div></section>
+
+<section id="install"><div class="wrap two" style="--b:1.6fr">
+  <div>
+    <h2>Install</h2>
+    <p class="soft">Windows 10 or 11, Python 3.12 and a webcam. A GPU is optional and used only by d1. Everything runs on your computer, and no
+      picture is stored unless you ask for it.</p>
+    <p><a href="https://github.com/benmaster82/facet-fly#quick-start">Full guide and options</a></p>
+  </div>
+<pre>git clone https://github.com/benmaster82/facet-fly.git facet
+cd facet
 powershell -ExecutionPolicy Bypass -File setup.ps1
 
-<span class="c"># point facet at Pithos</span>
-$env:FACET_PITHOS = "C:\path\to\pithos.exe"
+.venv\Scripts\python facet.py --pithos C:\path\to\pithos.exe
+.venv\Scripts\python facet.py --json --stream     # signals as data</pre>
+</div></section>
 
-<span class="c"># the eye; keys p, d, q</span>
-.venv\Scripts\python facet.py
+<section id="cite"><div class="wrap">
+  <h2>Cite</h2>
+  <p>Mallamaci, B. A fly-inspired reflex for a slow AI planner: a simulated benchmark, a wiring control, and what failed on a webcam.
+    <i>Zenodo</i> (2026). <a href="https://doi.org/10.5281/zenodo.25595249">doi:10.5281/zenodo.25595249</a></p>
+  <p class="soft">Please also cite the work facet is built on. BibTeX for all of it is in
+    <a href="https://github.com/benmaster82/facet-fly/blob/main/CITATIONS.bib">CITATIONS.bib</a>.</p>
+  <ul class="refs" style="margin-top:28px">
+    <li><b>FlyVis.</b> Lappalainen, J. K. et al. Connectome-constrained networks predict neural activity across the fly visual system. <i>Nature</i> 634, 1132–1140 (2024). <a href="https://doi.org/10.1038/s41586-024-07939-3">doi</a></li>
+    <li><b>FlyWire.</b> Dorkenwald, S. et al. Neuronal wiring diagram of an adult brain. <i>Nature</i> 634, 124–138 (2024). <a href="https://doi.org/10.1038/s41586-024-07558-y">doi</a></li>
+    <li>Schlegel, P. et al. Whole-brain annotation and multi-connectome cell typing of Drosophila. <i>Nature</i> 634, 139–152 (2024). <a href="https://doi.org/10.1038/s41586-024-07686-5">doi</a></li>
+    <li>FlyWire data credits for synapses, connectivity and cell types: Zheng et al., <i>Cell</i> 2018; Buhmann et al., <i>Nature Methods</i> 2021; Heinrich et al., MICCAI 2018; Matsliah et al., <i>Nature</i> 2024.</li>
+    <li>Shiu, P. K. et al. A Drosophila computational brain model reveals sensorimotor processing. <i>Nature</i> 634, 210–219 (2024). <a href="https://doi.org/10.1038/s41586-024-07763-9">doi</a></li>
+    <li><b>LPLC2.</b> Klapoetke, N. C. et al. Ultra-selective looming detection from radial motion opponency. <i>Nature</i> 551, 237–241 (2017). <a href="https://doi.org/10.1038/nature24626">doi</a></li>
+    <li><b>Giant Fiber.</b> von Reyn, C. R. et al. A spike-timing mechanism for action selection. <i>Nature Neuroscience</i> 17, 962–970 (2014). <a href="https://doi.org/10.1038/nn.3741">doi</a></li>
+    <li><b>d1-2B.</b> Liquid AI. Open d1: Edge decision models for text, vision, and audio (2026). LFM Open License v1.0. <a href="https://huggingface.co/LiquidAI/d1-2B">model</a></li>
+    <li><b>Pithos.</b> The local inference engine that serves d1. <a href="https://github.com/benmaster82/Pithos">code</a></li>
+  </ul>
+</div></section>
 
-<span class="c"># your own labels</span>
-python facet.py --labels "cat, dog, bird"
+<footer><div class="wrap"><span>facet, Pandora Lab</span><span>MIT License · <a href="https://github.com/benmaster82">benmaster82</a></span></div></footer>
 
-<span class="c"># for other programs</span>
-python facet.py --json --stream</pre>
-      <p class="muted reveal" style="margin-top:16px">The full guide, with every option and the JSON format, is in the <a href="https://github.com/benmaster82/facet-fly#readme">README</a>.</p>
-    </div>
-  </div>
-</section>
-
-<section id="honest">
-  <div class="wrap two">
-    <div>
-      <h2 class="reveal">Honest limits</h2>
-      <h3 class="reveal">A model of a fly, not a fly.</h3>
-    </div>
-    <ul class="plain reveal">
-      <li><b>FlyVis</b> is a model of the optic lobe, validated on known neuron properties, not a recording.</li>
-      <li><b>LPLC2 and the Giant Fiber</b> are our construction on FlyVis and FlyWire; LC4, the Giant Fiber's second input, is not modelled.</li>
-      <li><b>Like a real fly</b>, it reacts to fast, dark approaches; slow or light ones often stay below threshold.</li>
-      <li><b>Danger also fires</b> on fast sideways passes close to the lens and on sudden changes of light.</li>
-      <li><b>In a dark room</b> a slow webcam's noise still raises false passages; danger is not affected.</li>
-      <li><b>d1</b> can only choose among the labels it is given.</li>
-    </ul>
-  </div>
-</section>
-
-<section id="credits">
-  <div class="wrap two">
-    <div>
-      <h2 class="reveal">Built on</h2>
-      <h3 class="reveal">Open science and local AI.</h3>
-    </div>
-    <div>
-    <ul class="plain refs reveal">
-      <li><b><a href="https://github.com/TuragaLab/flyvis">FlyVis</a></b>: Lappalainen, J. K. et al. Connectome-constrained networks predict neural activity across the fly visual system. <i>Nature</i> 634, 1132–1140 (2024). <a href="https://doi.org/10.1038/s41586-024-07939-3">doi:10.1038/s41586-024-07939-3</a></li>
-      <li><b><a href="https://codex.flywire.ai/about_flywire">FlyWire</a></b>: Dorkenwald, S. et al. Neuronal wiring diagram of an adult brain. <i>Nature</i> 634, 124–138 (2024). <a href="https://doi.org/10.1038/s41586-024-07558-y">doi:10.1038/s41586-024-07558-y</a></li>
-      <li>Schlegel, P. et al. Whole-brain annotation and multi-connectome cell typing of Drosophila. <i>Nature</i> 634, 139–152 (2024). <a href="https://doi.org/10.1038/s41586-024-07686-5">doi:10.1038/s41586-024-07686-5</a></li>
-      <li>FlyWire data credits for synapses, connectivity and cell types: Zheng et al., <i>Cell</i> 2018; Buhmann et al., <i>Nature Methods</i> 2021; Heinrich et al., MICCAI 2018; Matsliah et al., <i>Nature</i> 2024.</li>
-      <li>Shiu, P. K. et al. A Drosophila computational brain model reveals sensorimotor processing. <i>Nature</i> 634, 210–219 (2024). <a href="https://doi.org/10.1038/s41586-024-07763-9">doi:10.1038/s41586-024-07763-9</a></li>
-      <li><b>LPLC2</b>: Klapoetke, N. C. et al. Ultra-selective looming detection from radial motion opponency. <i>Nature</i> 551, 237–241 (2017). <a href="https://doi.org/10.1038/nature24626">doi:10.1038/nature24626</a></li>
-      <li><b>Giant Fiber</b>: von Reyn, C. R. et al. A spike-timing mechanism for action selection. <i>Nature Neuroscience</i> 17, 962–970 (2014). <a href="https://doi.org/10.1038/nn.3741">doi:10.1038/nn.3741</a></li>
-      <li><b><a href="https://huggingface.co/LiquidAI/d1-2B">d1-2B</a></b>: Liquid AI. Open d1: Edge decision models for text, vision, and audio. Liquid AI Blog (2026). LFM Open License v1.0.</li>
-      <li><b><a href="https://github.com/benmaster82/Pithos">Pithos</a></b>: the local inference engine that serves d1.</li>
-      <li><b><a href="https://github.com/benmaster82/fly-corridor">fly-corridor</a></b>: the simulated benchmark behind facet, with every run's data. Pandora Lab, MIT License.</li>
-    </ul>
-    <p class="muted reveal" style="margin-top:18px;font-size:15px">Using facet in teaching, an exhibition or a paper? Please cite these works; BibTeX for all of them is in <a href="https://github.com/benmaster82/facet-fly/blob/main/CITATIONS.bib"><code>CITATIONS.bib</code></a>.</p>
-    </div>
-  </div>
-</section>
-
-<section class="final">
-  <div class="wrap">
-    <h2 class="reveal">Try it</h2>
-    <h3 class="reveal">Point a webcam at the room. Then bring your hand in, fast.</h3>
-    <p class="muted reveal">Free and open source, MIT licensed. Everything runs on your own computer.</p>
-    <div class="cta reveal">
-      <a class="btn solid" href="#start">Get started</a>
-      <a class="btn" href="https://github.com/benmaster82/facet-fly">View on GitHub</a>
-      <a class="btn" href="https://github.com/benmaster82/fly-corridor">The experiment</a>
-    </div>
-  </div>
-</section>
-
-<div class="wrap">
-  <footer>
-    <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#pandora"/></svg>
-    <span>Pandora Lab · facet</span>
-    <span class="right">MIT License · benmaster82</span>
-  </footer>
-</div>
-
+<script src="activity.js"></script>
 <script>
-(() => {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+{
+/* bar charts: [name, value, text, class] on a 0 to max scale, with an optional dashed limit */
+const chart = (id, max, rows, limit) => document.getElementById(id).innerHTML = rows.map(([name, v, text, cls]) =>
+  `<div class="bar ${cls || ""}"><span>${name}</span><div class="t"><i style="width:${100 * v / max}%"></i>${limit ? `<u style="left:${100 * limit / max}%"></u>` : ""}</div><span class="n">${text}</span></div>`).join("");
+chart("clips", 2.4, [["Brought close, fast", 2.26, "2.26 <small>danger</small>", "red"], ["Fast pass, close to the lens", .70, "0.70"], ["Normal pass", .13, "0.13"], ["Nothing moving", .04, "0.04"], ["Taken away, fast", .03, "0.03"]], .8);
+chart("session", 1, [["Approaches", 18 / 24, "18 of 24", "red"], ["Sideways passes", 10 / 16, "10 of 16"], ["Changes of light", 3 / 4, "3 of 4"]]);
+chart("corridor", 4.5, [["Planner alone", 3.82, "3.82"], ["Connectome, hand-built circuit", 4.20, "4.20"], ["Classic detector, hand-built circuit", 3.81, "3.81"], ["Connectome, trained readout", 1.53, "1.53", "hi"], ["Classic detector, trained readout", 1.41, "1.41", "hi"]]);
+const pct = (id, a, b, c) => chart(id, 100, [["Classic filter", a, a + "%"], ["Fly", b, b + "%", "hi"], ["Same system, no neurons", c, c.toFixed(1) + "%"]]);
+pct("still", 75.3, 66.9, 71.7); pct("moving", 39.4, 42.8, 46);
+chart("fusion1", 46, [["Without the report", 39, "39"], ["With the report", 39, "39", "hi"]]);
+chart("fusion2", 91, [["Without the report", 22, "22"], ["With the report", 20, "20", "hi"]]);
 
-  /* nav border once the page scrolls */
-  const bar = document.querySelector(".navbar");
-  addEventListener("scroll", () => bar.classList.toggle("scrolled", scrollY > 8), { passive: true });
+/* the recording */
+const A = window.ACTIVITY, $ = id => document.getElementById(id), net = $("net"), stim = $("stim"), trace = $("trace"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ICE = [232, 244, 250], BLUE = [91, 156, 245], RED = "#f05a5a", rgb = c => `rgb(${c.map(Math.round)})`;
+const turn = [[255, 90, 90], [74, 222, 128], [34, 211, 238], [167, 139, 250]];                    /* right, up, left, down */
+const HUE = [...Array(16)].map((_, k) => { const i = k >> 2, f = (k % 4) / 4; return rgb(turn[i].map((v, j) => v + (turn[(i + 1) % 4][j] - v) * f)); });
+const NAMES = {R1: ["R1", "photoreceptors"], L1: ["L1", "ON pathway"], L2: ["L2", "OFF pathway"], Mi1: ["Mi1", "medulla, ON"], Tm1: ["Tm1", "medulla, OFF"], T4: ["T4", "bright edges"], T5: ["T5", "dark edges"], LPLC2: ["LPLC2", "looming"]};
+const names = A.layers.map(l => l[0]), first = {}; let width = 0; for (const [n, c] of A.layers) { first[n] = width; width += c; }
+const unpack = async text => new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(text), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+let data = {}, kind = "approach", at = 0, playing = !still, seen = true, before = 0, W = 0, H = 0, spots = {}, gf = [0, 0], tall = false, ground = null, dot = 2, middle = {}, size = 0;
 
-  /* reveal on scroll, bars grow, numbers count up */
-  const grow = box => box.querySelectorAll(".fill").forEach(f => { f.style.width = (f.dataset.v / box.dataset.max * 100) + "%"; });
-  const count = el => {
-    const end = +el.dataset.count, t0 = performance.now(), d = 1400;
-    const step = now => {
-      const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = Math.round(end * e).toLocaleString("en-US");
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  };
-  const seen = new IntersectionObserver(entries => entries.forEach(en => {
-    if (!en.isIntersecting) return;
-    en.target.classList.add("in");
-    if (en.target.classList.contains("bars")) grow(en.target);
-    if (!still) en.target.querySelectorAll("[data-count]").forEach(count);
-    seen.unobserve(en.target);
-  }), { threshold: .15 });
-  document.querySelectorAll(".reveal").forEach(el => seen.observe(el));
-  /* each bar chart: a dashed reference line at data-ref, axis labels at whole numbers of a 0 to data-max scale */
-  document.querySelectorAll(".bars").forEach(box => {
-    const max = +box.dataset.max, ref = +box.dataset.ref, rows = box.querySelectorAll(".row"), first = rows[0], lastRow = rows[rows.length - 1];
-    const thr = document.createElement("div"); thr.className = "thr";
-    thr.innerHTML = "<span></span>"; thr.firstChild.textContent = box.dataset.refLabel; box.appendChild(thr);
-    const place = () => {
-      const a = first.querySelector(".track").getBoundingClientRect(), b = box.getBoundingClientRect();
-      thr.style.left = (a.left - b.left + a.width * ref / max) + "px";
-      thr.style.top = (first.offsetTop + 4) + "px";
-      thr.style.bottom = (box.offsetHeight - lastRow.offsetTop - lastRow.offsetHeight + 4) + "px";
-    };
-    place(); addEventListener("resize", place);
-    const ax = box.querySelector(".axis div:nth-child(2)");
-    ax.style.position = "relative"; ax.style.height = "1.2em";
-    [...ax.children].forEach(s => { const v = +s.textContent; s.style.position = "absolute"; s.style.left = (v / max * 100) + "%"; s.style.transform = v ? "translateX(-50%)" : "none"; });
-  });
-
-  /* ---- the live eye: an illustration of what facet shows, not the model ---- */
-  const N = 15;                                    /* a hexagon of radius 15 has exactly 721 cells */
-  const box = document.getElementById("eyebox"), cv = document.getElementById("eye"), cx = cv.getContext("2d");
-  const cells = [], lp = [];
-  for (let q = -N; q <= N; q++) for (let r = Math.max(-N, -q - N); r <= Math.min(N, -q + N); r++)
-    cells.push({ x: Math.sqrt(3) * (q + r / 2), y: 1.5 * r, a: 0, ang: 0 });
-  for (let q = -3; q <= 3; q++) for (let r = Math.max(-3, -q - 3); r <= Math.min(3, -q + 3); r++)
-    lp.push({ x: Math.sqrt(3) * (q + r / 2) * 4, y: 1.5 * r * 4, on: 0 });   /* 37 LPLC2 cells */
-  const anchors = [[255, 90, 90], [74, 222, 128], [34, 211, 238], [167, 139, 250]];   /* right, up, left, down */
-  const dirColor = ang => {                        /* ang in radians, 0 = right, counter-clockwise */
-    const t = ((ang / (Math.PI / 2)) % 4 + 4) % 4, i = Math.floor(t), f = t - i, a = anchors[i], b = anchors[(i + 1) % 4];
-    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-  };
-  let W = 0, H = 0, S = 1, OX = 0, OY = 0;
-  const resize = () => {
-    const r = box.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    S = Math.min(W / (Math.sqrt(3) * (2 * N + 1) + 1), H / (3 * N + 3));
-    OX = W / 2; OY = H / 2;
-  };
-  resize(); addEventListener("resize", () => { resize(); if (still) draw(); });   /* a resize clears the canvas */
-  const toUnits = (px, py) => [(px - OX) / S, (py - OY) / S];
-
-  const PASS = .012;                               /* shown as facet's own limit, 0.008 */
-  let ptr = null, last = 0, idle = 0, loom = null, gf = 0, motion = 0, looming = 0;
-  let alarm = { kind: "", t: 0 };
-  const startLoom = (x, y) => { loom = { x, y, t: 0, r: 3, T: 1.6 }; };
-  box.addEventListener("pointermove", e => {
-    const b = box.getBoundingClientRect(), [x, y] = toUnits(e.clientX - b.left, e.clientY - b.top), now = performance.now();
-    if (ptr && now > ptr.t) { const dt = (now - ptr.t) / 1000; ptr.vx = (x - ptr.x) / dt; ptr.vy = (y - ptr.y) / dt; }
-    ptr = { x, y, t: now, vx: ptr ? ptr.vx : 0, vy: ptr ? ptr.vy : 0 }; idle = 0;
-  });
-  box.addEventListener("pointerleave", () => { ptr = null; });
-  box.addEventListener("pointerdown", e => {
-    const b = box.getBoundingClientRect(), [x, y] = toUnits(e.clientX - b.left, e.clientY - b.top);
-    startLoom(x, y); idle = 0;
-  });
-
-  /* when nobody touches it: something passes, then something comes */
-  let demo = { t: 0, phase: 0 }, ghost = null;
-  const runDemo = dt => {
-    demo.t += dt;
-    if (demo.phase === 0 && demo.t > .6) { demo.phase = 1; demo.t = 0; ghost = { x: -N * 1.9, y: -4 + Math.random() * 8 }; }
-    if (demo.phase === 1) {
-      const k = demo.t / 1.5, px = -N * 1.9 + k * N * 3.8, py = ghost.y + Math.sin(k * Math.PI) * 4;
-      ptr = { x: px, y: py, vx: (px - ghost.x) / dt, vy: (py - ghost.py || 0) / dt, t: 0 }; ghost.x = px; ghost.py = py;
-      if (k >= 1) { ptr = null; demo.phase = 2; demo.t = 0; }
-    }
-    if (demo.phase === 2 && demo.t > 1.6) { startLoom((Math.random() - .5) * 10, (Math.random() - .5) * 8); demo.phase = 3; demo.t = 0; }
-    if (demo.phase === 3 && demo.t > 3.6) { demo.phase = 0; demo.t = 0; }
-  };
-
-  const st = document.getElementById("status"), stMain = document.getElementById("st-main"), stSide = document.getElementById("st-side");
-  const mM = document.getElementById("m-motion"), mL = document.getElementById("m-loom"), mG = document.getElementById("m-gf");
-  const oM = document.getElementById("o-motion"), oL = document.getElementById("o-loom"), oG = document.getElementById("o-gf");
-  const gMeter = document.getElementById("g-meter");
-
-  const step = dt => {
-    const fade = Math.exp(-dt / .28);
-    for (const c of cells) c.a *= fade;
-    /* motion: the columns under a moving edge light up with its direction */
-    if (ptr) {
-      const sp = Math.hypot(ptr.vx, ptr.vy);
-      if (sp > 2) {
-        const ang = Math.atan2(-ptr.vy, ptr.vx), k = Math.min(1, sp / 45);
-        for (const c of cells) {
-          const d = Math.hypot(c.x - ptr.x, c.y - ptr.y);
-          if (d < 4.2) { const v = k * (1 - d / 4.2); if (v > c.a * .6) c.ang = ang; c.a = Math.max(c.a, v); }
-        }
-      }
-      ptr.vx *= .8; ptr.vy *= .8;
-    }
-    /* looming: an edge grows on every side, each column sees it moving outward */
-    let drive = 0;
-    if (loom) {
-      loom.t += dt;
-      const r = loom.r / Math.max(.04, 1 - loom.t / loom.T), w = 1.6;
-      for (const c of cells) {
-        const dx = c.x - loom.x, dy = c.y - loom.y, d = Math.hypot(dx, dy), e = 1 - Math.abs(d - r) / w;
-        if (e > 0) { c.ang = Math.atan2(-dy, dx); c.a = Math.max(c.a, e); }
-      }
-      for (const u of lp) {
-        const d = Math.hypot(u.x - loom.x, u.y - loom.y);
-        if (r > d + .5 && r < d + 7 && r < 26) { u.on = 1; drive++; }
-      }
-      loom.cur = r;
-      if (r > 2.4 * N) loom = null;
-    }
-    for (const u of lp) u.on *= Math.exp(-dt / .18);
-    /* Giant Fiber: a leaky sum of LPLC2, slowed down here so you can watch it rise */
-    gf += dt / .16 * (drive * .1 - gf);
-    looming = drive;
-    let m = 0; for (const c of cells) m += c.a; m /= cells.length;
-    motion = motion * .85 + m * .15;
-    const now = performance.now() / 1000;
-    if (gf > .8 && alarm.kind !== "danger") alarm = { kind: "danger", t: now };
-    else if (!alarm.kind && motion > PASS) alarm = { kind: "passage", t: now };
-    if (alarm.kind && now - alarm.t > (alarm.kind === "danger" ? 2.8 : 1.6) && gf < .8) alarm = { kind: "", t: 0 };
-  };
-
-  const draw = () => {
-    cx.clearRect(0, 0, W, H);
-    const R = S * .44;
-    if (loom && loom.cur) {
-      cx.fillStyle = "rgba(0,0,0,.55)";
-      cx.beginPath(); cx.arc(OX + loom.x * S, OY + loom.y * S, Math.max(0, loom.cur - 1) * S, 0, 7); cx.fill();
-    }
-    for (const c of cells) {
-      const X = OX + c.x * S, Y = OY + c.y * S;
-      cx.fillStyle = "rgba(232,244,250,.11)";
-      cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.fill();
-      if (c.a > .03) {
-        const [r, g, b] = dirColor(c.ang);
-        cx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${Math.min(1, c.a).toFixed(3)})`;
-        cx.beginPath(); cx.arc(X, Y, R * 1.12, 0, 7); cx.fill();
-      }
-    }
-    for (const u of lp) {
-      const X = OX + u.x * S, Y = OY + u.y * S, z = S * .62;
-      cx.fillStyle = `rgba(232,244,250,${(.22 + .78 * u.on).toFixed(3)})`;
-      if (u.on > .3) { cx.shadowColor = "rgba(255,255,255,.9)"; cx.shadowBlur = 12 * u.on; }
-      cx.fillRect(X - z / 2, Y - z / 2, z, z); cx.shadowBlur = 0;
-    }
-    const lit = lp.filter(u => u.on > .5).length;
-    mM.style.width = Math.min(100, motion / (3 * PASS) * 100) + "%"; oM.textContent = (motion * .008 / PASS).toFixed(3);
-    mL.style.width = (lit / 37 * 100) + "%"; oL.textContent = lit + " / 37";
-    mG.style.width = Math.min(100, gf / 1.6 * 100) + "%"; oG.textContent = gf.toFixed(2);
-    gMeter.classList.toggle("over", gf > .8);
-    const k = alarm.kind;
-    st.className = "status " + k;
-    if (k === "danger") {
-      stMain.textContent = "▲ DANGER";
-      stSide.textContent = performance.now() / 1000 - alarm.t < 1.1 ? "reflex · d1 looking…" : "d1 names it from your list";
-    } else if (k === "passage") { stMain.textContent = "● PASSAGE"; stSide.textContent = "T4/T5 above their limit"; }
-    else { stMain.textContent = "Watching"; stSide.textContent = ""; }
-  };
-
-  if (still) {                                     /* one still frame: an approach, half way */
-    startLoom(0, 0); for (let i = 0; i < 40; i++) step(.02); draw(); return;
+const fit = (c, h) => { const d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth; h = h || w; c.width = w * d; c.height = h * d; c.style.height = h + "px"; const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); return [g, w, h]; };
+const place = () => {
+  W = net.clientWidth; tall = W < 700; H = Math.round(tall ? W * 1.72 : Math.max(400, W * .52));
+  const R = tall ? W * .205 : Math.min(W * .165, H * .19);
+  const mid = tall ? {R1: [.5, .1], L1: [.26, .27], L2: [.74, .27], Mi1: [.26, .45], Tm1: [.74, .45], T4: [.26, .63], T5: [.74, .63], LPLC2: [.5, .81]}
+                   : {R1: [.085, .53], L1: [.265, .285], L2: [.265, .79], Mi1: [.445, .285], Tm1: [.445, .79], T4: [.625, .285], T5: [.625, .79], LPLC2: [.805, .53]};
+  middle = mid; size = R; gf = tall ? [W * .5, H * .945] : [W * .945, H * .53]; dot = Math.max(1.1, R * .02);
+  for (const n of names) {
+    const [mx, my] = mid[n], own = n === "LPLC2" ? A.mid.map(i => A.xy[i]) : A.xy;
+    spots[n] = own.map(([x, y]) => tall ? [mx * W + R * (x + .22 * y), my * H - R * .5 * y] : [mx * W + R * .46 * x, my * H - R * (.92 * y - .2 * x)]);
   }
-  let running = true;
-  new IntersectionObserver(([en]) => { running = en.isIntersecting; if (running) { last = 0; requestAnimationFrame(frame); } }).observe(box);
-  function frame(t) {
-    if (!running || document.hidden) { if (document.hidden) setTimeout(() => requestAnimationFrame(frame), 500); return; }
-    const dt = last ? Math.min(.05, (t - last) / 1000) : .016; last = t;
-    idle += dt;
-    if (idle > 2.5) runDemo(dt);
-    step(dt); draw();
-    requestAnimationFrame(frame);
+  ground = document.createElement("canvas"); const d = Math.min(2, devicePixelRatio || 1); ground.width = W * d; ground.height = H * d;
+  const g = ground.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0);
+  g.strokeStyle = "rgba(232,244,250,.07)"; g.lineWidth = 1;
+  g.beginPath(); for (const [a, b, w] of A.wires) for (let i = 0; i < w.length; i += 2) wire(g, spots[a][w[i]], spots[b][w[i + 1]]);
+  for (const p of spots.LPLC2) wire(g, p, gf); g.stroke();
+  g.fillStyle = "rgba(232,244,250,.2)"; for (const n of names) for (const [x, y] of spots[n]) { const r = n === "LPLC2" ? dot * 1.7 : dot * .62; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  fit(net, H); draw();
+};
+/* the names go last, on a dark edge, so that no line crosses them */
+const label = g => {
+  const write = (s, x, y) => { g.strokeText(s, x, y); g.fillText(s, x, y); };
+  g.globalAlpha = 1; g.strokeStyle = "#000"; g.lineWidth = 6; g.lineJoin = "round";
+  g.textAlign = "center"; const font = getComputedStyle(document.body).fontFamily;
+  for (const n of [...names, "GF"]) {
+    const [t, s] = n === "GF" ? ["Giant Fiber", "escape"] : NAMES[n], y = n === "GF" ? gf[1] - (tall ? -30 : size * .42) : middle[n][1] * H - (tall ? size * .5 : size) - (tall ? 9 : 24), x = n === "GF" ? gf[0] : middle[n][0] * W;
+    g.fillStyle = "#e8f4fa"; g.font = `600 14px ${font}`;
+    if (tall) { const all = `${t}  ${s}`; write(all, x, y); } else { write(t, x, y); g.fillStyle = "#a3adb2"; g.font = `13px ${font}`; write(s, x, y + 16); }
   }
-  requestAnimationFrame(frame);
+};
+const wire = (g, p, q) => { g.moveTo(p[0], p[1]); if (tall) { const m = (p[1] + q[1]) / 2; g.bezierCurveTo(p[0], m, q[0], m, q[0], q[1]); } else { const m = (p[0] + q[0]) / 2; g.bezierCurveTo(m, p[1], m, q[1], q[0], q[1]); } };
+const draw = () => {
+  const g = net.getContext("2d"); g.clearRect(0, 0, W, H); if (ground) g.drawImage(ground, 0, 0, W, H);
+  const d = data[kind]; if (!d) return label(g);
+  const i = Math.min(A.steps - 1, Math.floor(at)), row = d.subarray(i * width, (i + 1) * width), next = d.subarray(Math.min(A.steps - 1, i + 1) * width), f = at - i;
+  const level = (n, k) => ((row[first[n] + k] >> 4) * (1 - f) + (next[first[n] + k] >> 4) * f) / 15;
+  const colour = (n, k) => { const c = (row[first[n] + k] >> 4 ? row : next)[first[n] + k] & 15; return n === "T4" || n === "T5" ? HUE[c] : c ? rgb(BLUE) : rgb(ICE); };
+  g.lineWidth = 1;
+  const lit = (n, k, p, q) => { const v = level(n, k); if (v > .12) { g.globalAlpha = .75 * v; g.strokeStyle = colour(n, k); g.beginPath(); wire(g, p, q); g.stroke(); } };
+  for (const [a, b, w] of A.wires) for (let j = 0; j < w.length; j += 2) lit(a, w[j], spots[a][w[j]], spots[b][w[j + 1]]);
+  spots.LPLC2.forEach((p, k) => lit("LPLC2", k, p, gf));
+  for (const n of names) spots[n].forEach(([x, y], k) => { const v = level(n, k); if (v < .04) return; g.globalAlpha = .25 + .75 * v; g.fillStyle = colour(n, k); g.beginPath(); g.arc(x, y, (n === "LPLC2" ? 2 : 1) * dot * (.9 + .8 * v), 0, 7); g.fill(); });
+  const G = A.gf[kind], v = G[i] * (1 - f) + (G[i + 1] ?? G[i]) * f, rang = G.findIndex(u => u >= .8), over = rang >= 0 && at >= rang, r = tall ? 9 : 13;
+  g.globalAlpha = 1; g.fillStyle = "#000"; g.beginPath(); g.arc(...gf, r, 0, 7); g.fill();
+  g.fillStyle = over ? RED : "#e8f4fa"; g.globalAlpha = over ? 1 : Math.min(1, .08 + v); g.beginPath(); g.arc(...gf, r, 0, 7); g.fill();
+  g.globalAlpha = 1; g.strokeStyle = over ? RED : "#7a8388"; g.beginPath(); g.arc(...gf, r, 0, 7); g.stroke();
+  label(g);
+  /* what the eye sees */
+  const [s, w] = fit(stim), [x, y, rad] = A.disc[kind][i]; s.fillStyle = "#8c8c8c"; s.fillRect(0, 0, w, w); s.fillStyle = "#1e1e1e"; s.beginPath(); s.arc(x * w, y * w, rad * w, 0, 7); s.fill();
+  /* Giant Fiber over time, the three stimuli on one scale */
+  const [t, tw, th] = fit(trace, 132), X = k => 34 + (tw - 40) * k / (A.steps - 1), Y = u => th - 22 - (th - 34) * u / 2, font = getComputedStyle(document.body).fontFamily;
+  t.font = `13px ${font}`; t.fillStyle = "#a3adb2"; t.strokeStyle = "rgba(232,244,250,.16)";
+  for (const u of [0, 1, 2]) { t.beginPath(); t.moveTo(34, Y(u)); t.lineTo(tw, Y(u)); t.stroke(); t.fillText(u, 14, Y(u) + 4); }
+  t.setLineDash([4, 4]); t.strokeStyle = RED; t.beginPath(); t.moveTo(34, Y(.8)); t.lineTo(tw, Y(.8)); t.stroke(); t.setLineDash([]); t.fillStyle = RED; t.fillText("alarm limit 0.8", 40, Y(.8) - 5);
+  t.fillStyle = "#a3adb2"; for (const q of [0, .5, 1]) t.fillText(q ? q.toFixed(1) + " s" : "0", X(q * 50) - (q ? 10 : 0), th - 4);
+  for (const k of ["pass", "recede", "approach"].filter(k => k !== kind).concat(kind)) { t.strokeStyle = k === kind ? "#e8f4fa" : "rgba(232,244,250,.28)"; t.lineWidth = k === kind ? 2 : 1; t.beginPath(); A.gf[k].forEach((u, j) => t.lineTo(X(j), Y(u))); t.stroke(); }
+  t.lineWidth = 1; t.strokeStyle = "#a3adb2"; t.beginPath(); t.moveTo(X(at), Y(2)); t.lineTo(X(at), Y(0)); t.stroke();
+  $("say").textContent = `${(at / 50).toFixed(2)} s   Giant Fiber ${v.toFixed(2)}${over ? `   danger, alarm at ${(rang / 50).toFixed(2)} s` : ""}`; $("say").className = over ? "on" : ""; $("time").value = Math.round(at);
+};
+const run = now => {
+  const dt = Math.min(.1, (now - before) / 1000); before = now;
+  if (playing && seen && data[kind]) { at += dt * 12.5; if (at > A.steps + 8) at = 0; const keep = at; at = Math.min(at, A.steps - 1); draw(); at = keep; }
+  requestAnimationFrame(run);
+};
+const set = on => { playing = on; $("play").textContent = on ? "Pause" : "Play"; };
+$("play").onclick = () => { if (!playing && at >= A.steps - 1) at = 0; set(!playing); };
+$("time").oninput = e => { set(false); at = +e.target.value; draw(); };
+$("seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; kind = b.dataset.k; for (const o of $("seg").children) o.setAttribute("aria-pressed", o === b); at = playing ? 0 : Math.min(at, A.steps - 1); draw(); };
+new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(net.parentElement);
+set(playing);
+(async () => {
+  try { for (const k in A.activity) data[k] = await unpack(A.activity[k]); }
+  catch { $("say").textContent = "This browser cannot unpack the recording; the Giant Fiber's peaks are 1.86, 0.01 and 0.29."; return; }
+  if (still) at = A.gf.approach.indexOf(Math.max(...A.gf.approach));
+  place(); let last = net.clientWidth; new ResizeObserver(() => { if (net.clientWidth !== last) { last = net.clientWidth; requestAnimationFrame(place); } }).observe(net.parentElement);
+  requestAnimationFrame(run);
 })();
+}
 </script>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="pandora" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M56.56 8.18C55.87 8.21 55.09 8.26 54.36 8.33C53.63 8.40 52.90 8.47 52.18 8.59C51.46 8.70 50.73 8.84 50.02 9.00C49.30 9.16 48.59 9.34 47.88 9.53C47.18 9.73 46.47 9.93 45.78 10.17C45.09 10.41 44.40 10.67 43.72 10.95C43.05 11.23 42.37 11.53 41.72 11.85C41.06 12.18 40.41 12.53 39.78 12.89C39.14 13.25 38.51 13.64 37.89 14.03C37.27 14.42 36.66 14.82 36.06 15.24C35.46 15.66 34.86 16.09 34.29 16.55C33.72 17.00 33.17 17.49 32.62 17.98C32.07 18.46 31.53 18.96 31.01 19.47C30.48 19.99 29.97 20.51 29.48 21.06C28.99 21.60 28.51 22.16 28.04 22.72C27.58 23.29 27.12 23.87 26.68 24.45C26.24 25.04 25.81 25.63 25.40 26.24C24.99 26.85 24.62 27.48 24.24 28.11C23.87 28.74 23.51 29.38 23.15 30.02C22.80 30.66 22.45 31.31 22.12 31.96C21.79 32.62 21.48 33.28 21.19 33.95C20.89 34.63 20.63 35.31 20.36 35.99C20.09 36.68 19.83 37.36 19.58 38.05C19.34 38.74 19.09 39.43 18.87 40.13C18.65 40.83 18.46 41.54 18.26 42.25C18.06 42.95 17.87 43.66 17.67 44.37C17.47 45.07 17.28 45.78 17.06 46.48C16.85 47.18 16.61 47.88 16.38 48.57C16.15 49.27 15.93 49.97 15.68 50.66C15.43 51.35 15.15 52.03 14.88 52.71C14.60 53.39 14.33 54.07 14.04 54.74C13.74 55.41 13.43 56.07 13.11 56.73C12.79 57.39 12.46 58.05 12.13 58.70C11.80 59.36 11.48 60.02 11.13 60.66C10.77 61.30 10.39 61.93 10.03 62.56C9.66 63.20 9.29 63.83 8.91 64.46C8.54 65.09 8.17 65.72 7.78 66.34C7.38 66.96 6.97 67.57 6.57 68.18C6.17 68.80 5.78 69.42 5.39 70.04C5.01 70.67 4.62 71.29 4.25 71.92C3.87 72.55 3.48 73.18 3.16 73.83C2.83 74.49 2.50 75.16 2.31 75.86C2.12 76.56 1.90 77.35 2.03 78.03C2.15 78.70 2.55 79.44 3.04 79.92C3.53 80.40 4.30 80.67 4.98 80.91C5.66 81.15 6.41 81.25 7.13 81.36C7.86 81.47 8.59 81.53 9.32 81.59C10.05 81.64 10.79 81.66 11.52 81.71C12.25 81.75 12.98 81.80 13.71 81.85C14.44 81.89 15.18 81.94 15.91 81.99C16.64 82.05 17.37 82.12 18.10 82.18C18.83 82.24 19.56 82.30 20.29 82.37C21.02 82.45 21.75 82.53 22.48 82.62C23.20 82.72 23.93 82.82 24.65 82.94C25.38 83.06 26.10 83.19 26.82 83.33C27.54 83.48 28.25 83.64 28.97 83.81C29.68 83.98 30.39 84.16 31.10 84.36C31.80 84.55 32.51 84.75 33.21 84.96C33.91 85.17 34.62 85.39 35.31 85.62C36.00 85.86 36.69 86.12 37.38 86.38C38.06 86.63 38.75 86.90 39.43 87.16C40.12 87.42 40.81 87.68 41.49 87.93C42.18 88.19 42.86 88.45 43.55 88.70C44.24 88.95 44.94 89.19 45.63 89.42C46.33 89.65 47.03 89.87 47.73 90.07C48.44 90.27 49.15 90.45 49.87 90.61C50.58 90.78 51.30 90.93 52.02 91.07C52.74 91.20 53.46 91.34 54.19 91.44C54.91 91.54 55.64 91.60 56.37 91.66C57.10 91.72 57.84 91.77 58.57 91.79C59.30 91.82 60.04 91.81 60.77 91.80C61.50 91.78 62.24 91.76 62.97 91.70C63.70 91.63 64.43 91.54 65.15 91.43C65.87 91.31 66.59 91.17 67.31 91.02C68.03 90.86 68.74 90.69 69.45 90.50C70.16 90.31 70.86 90.10 71.55 89.86C72.25 89.62 72.93 89.35 73.61 89.07C74.28 88.79 74.95 88.49 75.61 88.17C76.27 87.85 76.93 87.51 77.57 87.16C78.21 86.80 78.84 86.43 79.46 86.03C80.07 85.64 80.67 85.21 81.26 84.78C81.85 84.34 82.43 83.89 83.00 83.43C83.57 82.97 84.14 82.50 84.68 82.01C85.22 81.52 85.75 81.01 86.26 80.48C86.77 79.95 87.24 79.39 87.71 78.83C88.19 78.27 88.65 77.70 89.10 77.12C89.55 76.54 89.99 75.96 90.41 75.35C90.83 74.75 91.22 74.13 91.60 73.50C91.98 72.88 92.34 72.24 92.69 71.59C93.05 70.95 93.40 70.31 93.72 69.65C94.04 68.99 94.33 68.32 94.61 67.64C94.90 66.96 95.16 66.28 95.41 65.59C95.66 64.90 95.89 64.20 96.10 63.50C96.31 62.80 96.51 62.09 96.68 61.38C96.86 60.67 97.03 59.95 97.17 59.23C97.30 58.51 97.40 57.78 97.49 57.06C97.59 56.33 97.68 55.60 97.75 54.87C97.82 54.14 97.88 53.41 97.91 52.68C97.94 51.95 97.96 51.21 97.94 50.48C97.92 49.75 97.86 49.01 97.81 48.28C97.76 47.55 97.72 46.82 97.64 46.09C97.55 45.36 97.44 44.64 97.32 43.91C97.19 43.19 97.04 42.47 96.89 41.76C96.73 41.04 96.57 40.32 96.39 39.61C96.22 38.90 96.03 38.19 95.81 37.49C95.59 36.79 95.34 36.10 95.08 35.42C94.82 34.73 94.52 34.06 94.23 33.39C93.94 32.72 93.65 32.04 93.33 31.38C93.01 30.72 92.67 30.07 92.30 29.44C91.94 28.80 91.55 28.18 91.16 27.56C90.77 26.94 90.38 26.31 89.96 25.71C89.55 25.11 89.11 24.52 88.66 23.94C88.21 23.36 87.74 22.79 87.26 22.24C86.78 21.69 86.28 21.15 85.78 20.62C85.27 20.08 84.77 19.55 84.24 19.05C83.71 18.54 83.16 18.05 82.60 17.58C82.04 17.10 81.47 16.65 80.89 16.20C80.31 15.75 79.72 15.31 79.12 14.89C78.52 14.46 77.92 14.04 77.29 13.66C76.67 13.28 76.02 12.93 75.38 12.58C74.73 12.24 74.07 11.91 73.41 11.60C72.75 11.28 72.08 10.98 71.40 10.71C70.72 10.43 70.03 10.18 69.33 9.95C68.64 9.72 67.93 9.53 67.22 9.35C66.51 9.17 65.79 9.01 65.07 8.87C64.35 8.73 63.63 8.61 62.90 8.51C62.18 8.40 61.45 8.32 60.71 8.26C59.98 8.20 59.21 8.17 58.52 8.15C57.83 8.14 57.25 8.15 56.56 8.18ZM79.13 59.95A10.83 11.61 10.8 1 0 57.85 55.90A10.83 11.61 10.8 1 0 79.13 59.95ZM88.24 45.30A3.03 10.64 169.1 1 0 94.19 44.15A3.03 10.64 169.1 1 0 88.24 45.30Z"/></symbol>
-</svg>
 </body>
 </html>
