@@ -7,3 +7,4 @@ __pycache__/
 workspace/
 *.mp4
 /CONSEGNE.md
+regions_out/
